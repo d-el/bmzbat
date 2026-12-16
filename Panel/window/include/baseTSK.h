@@ -1,0 +1,22 @@
+﻿/*!****************************************************************************
+ * @file		base.h
+ * @author		d_el - Storozhenko Roman
+ * @version		V1.0
+ * @date		01.01.2015
+ * @copyright	The MIT License (MIT). Copyright (c) 2020 Storozhenko Roman
+ * @brief		This task is base GUI
+ */
+#ifndef BASE_H
+#define BASE_H
+
+/*!****************************************************************************
+ * Include
+ */
+
+/*!****************************************************************************
+ * Function declaration
+ */
+void baseTSK(void *pPrm);
+
+#endif //BASE_H
+/******************************** END OF FILE ********************************/

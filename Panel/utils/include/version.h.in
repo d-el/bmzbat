@@ -1,0 +1,41 @@
+﻿/*!****************************************************************************
+* @file			version.h
+* @author		d_el
+* @copyright	The MIT License (MIT). Copyright (c) 2017 Storozhenko Roman
+*/
+#ifndef version_H
+#define version_H
+
+#ifdef __cplusplus
+ extern "C" {
+#endif /* __cplusplus */
+
+#define VERSION_STR "@PROJECT_VERSION@"
+
+inline const char* getVersion(){
+	return "@PROJECT_VERSION@";
+}
+
+inline unsigned getVersionMajor(){
+	return @PROJECT_VERSION_MAJOR@;
+}
+
+inline unsigned getVersionMinor(){
+	return @PROJECT_VERSION_MINOR@ +0;
+}
+
+inline unsigned getVersionPatch(){
+	return @PROJECT_VERSION_PATCH@ +0;
+}
+
+inline unsigned getVersionTweak(){
+	return @PROJECT_VERSION_TWEAK@ +0;
+}
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
+
+#endif //version_H
+
+/******************************** END OF FILE ********************************/

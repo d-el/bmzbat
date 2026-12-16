@@ -1,0 +1,7 @@
+#!/bin/bash
+
+hexfile=${HEX:-$(dirname "$0")/../build/bmzbatb.hex}
+echo "Hex file: ${hexfile}"
+
+debugger=${DEBUGGER:-openocd-jlink}
+$(dirname "$0")/gdb-serv.sh $debugger -c "reset halt" -c "flash write_image erase $hexfile" -c " flash verify_image $hexfile" -c "reset" -c shutdown
