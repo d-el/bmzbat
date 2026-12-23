@@ -190,7 +190,26 @@ CO_CANrxSubscribe(uint16_t ident, uint16_t mask, void* object, void (*callback)(
 }
 
 /******************************************************************************/
+bool
+CO_CANsendRaw(uint16_t ident, uint8_t dataLength, const uint8_t data[8]) {
+    CO_CANmodule_t* CANmodule = CANModule_local;
 
+    if (CANmodule == NULL || !CANmodule->CANnormal || dataLength > 8U) {
+        return false;
+    }
+
+    CO_CANtx_t buffer = {.ident = ident & CANID_MASK, .DLC = dataLength};
+    memcpy(buffer.data, data, sizeof(buffer.data));
+
+    bool res;
+    CO_LOCK_CAN_SEND(CANmodule);
+    res = prv_send_can_message(CANmodule, &buffer);
+    CO_UNLOCK_CAN_SEND(CANmodule);
+
+    return res;
+}
+
+/******************************************************************************/
 void
 CO_CANsetConfigurationMode(void* CANptr) {
     can_type* canx = prv_get_can(CANptr);

@@ -20,8 +20,12 @@
 #include <systemTSK.h>
 #include "settingTSK.h"
 #include "menuSystem.h"
+#include "baseTSK.h"
+#include "bmzTSK.h"
 
 using namespace Menu;
+
+static Disp* settingDisp;
 
 /*!****************************************************************************
  * @brief    set LCD Bright callback
@@ -221,8 +225,36 @@ ItemState calibrExit(const MenuItem* m){
 	}
 }
 
+/*!****************************************************************************
+ * @brief    Check that there is something to show on the battery screens
+ */
+ItemState checkBattery(const MenuItem* m){
+	(void)m;
+	return ItemState { Battery::get_cells_number() > 0, "No batteries" };
+}
+
+/*!****************************************************************************
+ * @brief    Battery screen, arg is the number of the first page
+ */
+ItemState batteryScreen(const MenuItem* history[], uint8_t historyIndex){
+	batInfo(*settingDisp, history[historyIndex - 1]->arg);
+	return ItemState { true, "" };
+}
+
 extern const MenuItem
 m1,
+	m10,
+		m100,
+		m101,
+		m102,
+	m1s0,
+	m1s1,
+	m1s2,
+	m1s3,
+	m1s4,
+	m1s5,
+	m1s6,
+	m1s7,
 	m11,
 	m12,
 		m120,
@@ -318,8 +350,20 @@ m5,
 m6;
 
 const MenuItem
-m1("Regulator", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr, &m11),
-	m11("cRange", &Prm::crange_set, true, 0, setCrange, nullptr, nullptr, updateReg, &m12, nullptr),
+m1("Battery", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr, &m10),
+	m10("Balancing", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m1s0, nullptr, &m100),
+		m100("Enable", &Prm::balancingOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m101, nullptr),
+		m101("Cell target", &Prm::balTarget, true, 0, nullptr, nullptr, nullptr, nullptr, &m102, &m100),
+		m102("Time", &Prm::balTime, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m101),
+	m1s0("Parameters", nullptr, true, 0, nullptr, checkBattery, nullptr, nullptr, &m1s1, &m10, nullptr, batteryScreen),
+	m1s1("Cells", nullptr, true, 1, nullptr, checkBattery, nullptr, nullptr, &m1s2, &m1s0, nullptr, batteryScreen),
+	m1s2("Min/Max & temp", nullptr, true, 2, nullptr, checkBattery, nullptr, nullptr, &m1s3, &m1s1, nullptr, batteryScreen),
+	m1s3("Status flags", nullptr, true, 3, nullptr, checkBattery, nullptr, nullptr, &m1s4, &m1s2, nullptr, batteryScreen),
+	m1s4("Identifiers", nullptr, true, 4, nullptr, checkBattery, nullptr, nullptr, &m1s5, &m1s3, nullptr, batteryScreen),
+	m1s5("Voltage limits", nullptr, true, 5, nullptr, checkBattery, nullptr, nullptr, &m1s6, &m1s4, nullptr, batteryScreen),
+	m1s6("Temp & balance", nullptr, true, 6, nullptr, checkBattery, nullptr, nullptr, &m1s7, &m1s5, nullptr, batteryScreen),
+	m1s7("Current & config", nullptr, true, 7, nullptr, checkBattery, nullptr, nullptr, &m11, &m1s6, nullptr, batteryScreen),
+	m11("cRange", &Prm::crange_set, true, 0, setCrange, nullptr, nullptr, updateReg, &m12, &m1s7),
 	m12("Wire", nullptr, false, 0, nullptr, PrepareWireResistance, calibrExit, nullptr, &m13, &m11, &m120),
 		m120("Compensation", &Prm::wirecompensateOnOff, true, 0, setWireresistanse, nullptr, nullptr, updateReg, &m121, nullptr),
 		m121("Wire", &Prm::wireResistance, true, 0, setWireresistanse, nullptr, nullptr, updateReg, &m122, &m120),
@@ -377,7 +421,7 @@ m1("Regulator", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullp
 		m172("iIntegration", &Prm::iintegration, true, 0, setAcquisition, nullptr, nullptr, nullptr, &m173, &m171),
 		m173("iFilter", &Prm::ifilter, true, 0, setAcquisition, nullptr, nullptr, nullptr, nullptr, &m172),
 
-	m19("Save", &Prm::reg_save_settings, true, 0, saveSettings, nullptr, nullptr, updateSaveSettings, nullptr, &m17, nullptr),
+	m19("Save", &Prm::reg_save_settings, true, 0, saveSettings, nullptr, nullptr, updateSaveSettings, nullptr, &m18, nullptr),
 
 m2("Date&Time", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m3, &m1, &m20),
 	m20("DateTime", &Prm::utcTime, true, 0, nullptr, rtcSelect, rtcUnselect, nullptr, &m21, nullptr, nullptr, clockEditor),
@@ -429,6 +473,7 @@ m6("Reboot", &Prm::reboot, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
  */
 void settingTSK(void *pPrm){
 	Disp& disp = *(Disp*)pPrm;
+	settingDisp = &disp;
 	run(disp, &m1);
 	Prm::save_syssettings.val = Prm::save_do;
 	selWindow(baseWindow);

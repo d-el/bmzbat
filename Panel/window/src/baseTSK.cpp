@@ -80,9 +80,9 @@ enum {
 	VAR_NUMBER
 };
 
-void batInfo(Disp& disp){
+void batInfo(Disp& disp, uint8_t page){
 	TickType_t xLastWakeTime = xTaskGetTickCount();
-	uint8_t varParam = 0;
+	uint8_t varParam = page;
 	char str[64];
 	bool finishBeep = false;
 
@@ -376,7 +376,7 @@ void baseTSK(void *pPrm){
 //						}
 					}else if(keyState(kMode)){
 						if(Prm::basepreset.val == VAR_BAT && Battery::get_cells_number() > 0){
-							batInfo(disp);
+							batInfo(disp, 0);
 						}else if(Prm::basepreset.val == VAR_INV){
 							invertorInfo(disp);
 						}

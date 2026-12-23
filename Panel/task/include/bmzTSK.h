@@ -42,6 +42,38 @@ public:
 		MODE_CHG_SENS_ERR = 1 << 4
 	};
 
+	// Flags of prot_word
+	enum : uint32_t{
+		PROT_OVP_L1 = 1UL << 1,
+		PROT_OVP_L2 = 1UL << 2,
+		PROT_OVP_CRIT = 1UL << 3,
+		PROT_UVP_L1 = 1UL << 4,
+		PROT_UVP_L2 = 1UL << 5,
+		PROT_UVP_DEEP = 1UL << 6,
+		PROT_PACK_OVP = 1UL << 7,
+		PROT_PACK_UVP = 1UL << 8,
+		PROT_CHG_OTP_CRIT = 1UL << 9,
+		PROT_DSG_OTP_CRIT = 1UL << 10,
+		PROT_CHG_OTP_L1 = 1UL << 11,
+		PROT_DSG_OTP_L1 = 1UL << 12,
+		PROT_CHG_OTP_L2 = 1UL << 13,
+		PROT_DSG_OTP_L2 = 1UL << 14,
+		PROT_CHG_UTP_L1 = 1UL << 15,
+		PROT_DSG_UTP_L1 = 1UL << 16,
+		PROT_CHG_UTP_L2 = 1UL << 17,
+		PROT_DSG_UTP_L2 = 1UL << 18,
+		PROT_DOC_L1 = 1UL << 19,
+		PROT_COC_L1 = 1UL << 20,
+		PROT_DOC_L2 = 1UL << 21,
+		PROT_COC_L2 = 1UL << 22,
+		PROT_DSC_SHORT = 1UL << 23,
+		PROT_CHG_SHORT = 1UL << 24,
+		PROT_CELL_IMBAL = 1UL << 26,
+		PROT_TEMP_DELTA_L1 = 1UL << 27,
+		PROT_TEMP_DELTA_L2 = 1UL << 28,
+		PROT_HVIL = 1UL << 31,
+	};
+
 	using value_t = union{
 		struct{
 			uint16_t value: 15;

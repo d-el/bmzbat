@@ -12,11 +12,16 @@
 /*!****************************************************************************
  * Include
  */
+#include <stdint.h>
+#include "display.h"
 
 /*!****************************************************************************
  * Function declaration
  */
 void baseTSK(void *pPrm);
+
+// Battery screens. Returns on key Mode, or if there are no batteries
+void batInfo(Disp& disp, uint8_t page);
 
 #endif //BASE_H
 /******************************** END OF FILE ********************************/

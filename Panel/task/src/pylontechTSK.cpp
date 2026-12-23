@@ -92,6 +92,45 @@ int serial_connect(uint32_t baud){
 	return 0;
 }
 
+/*!****************************************************************************
+ * @brief	Convert BMS flags to Pylontech system alarm info (CID2 0x62)
+ *			Level 1 is a warning, level 2 and critical are protections.
+ * @param	status alarm status 1, 2, protection status 1, 2
+ */
+static void get_alarm_info(const Battery& bat, uint8_t status[4]){
+	auto flag = [&bat](uint32_t mask, uint8_t bit) -> uint8_t{
+		return (bat.prot_word & mask) ? 1 << bit : 0;
+	};
+
+	// Alarm status 1
+	status[0] = flag(Battery::PROT_OVP_L1, 5) // Cell high voltage
+		| flag(Battery::PROT_UVP_L1, 4) // Cell low voltage
+		| flag(Battery::PROT_CHG_OTP_L1 | Battery::PROT_DSG_OTP_L1, 3) // Cell high temperature
+		| flag(Battery::PROT_CHG_UTP_L1 | Battery::PROT_DSG_UTP_L1, 2) // Cell low temperature
+		| flag(Battery::PROT_CELL_IMBAL, 0); // Cell voltage consistency
+	// Alarm status 2
+	status[1] = flag(Battery::PROT_TEMP_DELTA_L1 | Battery::PROT_TEMP_DELTA_L2, 7) // Cell temperature consistency
+		| flag(Battery::PROT_COC_L1, 6) // Charge over current
+		| flag(Battery::PROT_DOC_L1, 5); // Discharge over current
+	// Protection status 1
+	status[2] = flag(Battery::PROT_PACK_OVP, 7) // Module over voltage
+		| flag(Battery::PROT_PACK_UVP, 6) // Module under voltage
+		| flag(Battery::PROT_OVP_L2 | Battery::PROT_OVP_CRIT, 5) // Cell over voltage
+		| flag(Battery::PROT_UVP_L2 | Battery::PROT_UVP_DEEP, 4) // Cell under voltage
+		| flag(Battery::PROT_CHG_OTP_L2 | Battery::PROT_DSG_OTP_L2 | Battery::PROT_CHG_OTP_CRIT | Battery::PROT_DSG_OTP_CRIT, 3) // Cell over temperature
+		| flag(Battery::PROT_CHG_UTP_L2 | Battery::PROT_DSG_UTP_L2, 2); // Cell under temperature
+	// Protection status 2
+	status[3] = flag(Battery::PROT_COC_L2 | Battery::PROT_CHG_SHORT, 6) // Charge over current
+		| flag(Battery::PROT_DOC_L2 | Battery::PROT_DSC_SHORT, 5) // Discharge over current
+		| flag(Battery::PROT_HVIL, 3) // System fault
+		| (bat.crit_byte ? 1 << 3 : 0);
+
+	// BMS reports alarm, but there is no suitable flag (only afe_word is set, the meaning of its bits is unknown)
+	if(bat.alarm && !(status[0] | status[1] | status[2] | status[3])){
+		status[3] = 1 << 3; // System fault
+	}
+}
+
 void pylontechTSK(void* pPrm){
 	(void)pPrm;
 	serial_connect(9600);
@@ -120,6 +159,7 @@ void pylontechTSK(void* pPrm){
 					case 0x62:{
 						P_LOGD(logTag, "case 0x62, addr %u", request.address);
 						uint8_t status[4];
+						get_alarm_info(*bat, status);
 						if(PylonParser::build62Response(databff, request.version, request.address, status)){
 							serial_send(databff.data, databff.len);
 						}

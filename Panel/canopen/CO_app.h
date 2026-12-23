@@ -48,6 +48,10 @@ extern CO_t* CO;
 #define CO_CANRX_SUBSCRIBE_MAX 16
 bool CO_CANrxSubscribe(uint16_t ident, uint16_t mask, void* object, void (*callback)(void* object, void* message));
 
+/* Send a CAN frame which does not belong to the CANopen stack. The data is always 8 bytes long, dataLength of them are
+ * sent. Returns false if CANopen is not running or all mailboxes are busy, try again later. */
+bool CO_CANsendRaw(uint16_t ident, uint8_t dataLength, const uint8_t data[8]);
+
 /* This function will initialize the required CANOpen Stack objects, allocate the memory and prepare stack for
  * communication reset*/
 int canopen_app_init(CANopenNodeSTM32* canopenSTM32);

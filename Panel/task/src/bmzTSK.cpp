@@ -46,23 +46,23 @@ const char* Battery::get_ready_string(){
 
 bool Battery::get_first_error(char* str, size_t size){
 	static const struct{
-		uint8_t bit;
+		uint32_t flag;
 		const char* name;
 	}protections[] = {
-		{ 1, "OVP_L1" }, { 2, "OVP_L2" }, { 3, "OVP_CRIT" },
-		{ 4, "UVP_L1" }, { 5, "UVP_L2" }, { 6, "UVP_DEEP" },
-		{ 7, "PACK_OVP" }, { 8, "PACK_UVP" },
-		{ 9, "CHG_OTP_CRIT" }, { 10, "DSG_OTP_CRIT" },
-		{ 11, "CHG_OTP_L1" }, { 12, "DSG_OTP_L1" }, { 13, "CHG_OTP_L2" }, { 14, "DSG_OTP_L2" },
-		{ 15, "CHG_UTP_L1" }, { 16, "DSG_UTP_L1" }, { 17, "CHG_UTP_L2" }, { 18, "DSG_UTP_L2" },
-		{ 19, "DOC_L1" }, { 20, "COC_L1" }, { 21, "DOC_L2" }, { 22, "COC_L2" },
-		{ 23, "DSC_SHORT" }, { 24, "CHG_SHORT" },
-		{ 26, "CELL_IMBAL" }, { 27, "TEMP_DELTA_L1" }, { 28, "TEMP_DELTA_L2" },
-		{ 31, "HVIL/EXT_DIS" },
+		{ PROT_OVP_L1, "OVP_L1" }, { PROT_OVP_L2, "OVP_L2" }, { PROT_OVP_CRIT, "OVP_CRIT" },
+		{ PROT_UVP_L1, "UVP_L1" }, { PROT_UVP_L2, "UVP_L2" }, { PROT_UVP_DEEP, "UVP_DEEP" },
+		{ PROT_PACK_OVP, "PACK_OVP" }, { PROT_PACK_UVP, "PACK_UVP" },
+		{ PROT_CHG_OTP_CRIT, "CHG_OTP_CRIT" }, { PROT_DSG_OTP_CRIT, "DSG_OTP_CRIT" },
+		{ PROT_CHG_OTP_L1, "CHG_OTP_L1" }, { PROT_DSG_OTP_L1, "DSG_OTP_L1" }, { PROT_CHG_OTP_L2, "CHG_OTP_L2" }, { PROT_DSG_OTP_L2, "DSG_OTP_L2" },
+		{ PROT_CHG_UTP_L1, "CHG_UTP_L1" }, { PROT_DSG_UTP_L1, "DSG_UTP_L1" }, { PROT_CHG_UTP_L2, "CHG_UTP_L2" }, { PROT_DSG_UTP_L2, "DSG_UTP_L2" },
+		{ PROT_DOC_L1, "DOC_L1" }, { PROT_COC_L1, "COC_L1" }, { PROT_DOC_L2, "DOC_L2" }, { PROT_COC_L2, "COC_L2" },
+		{ PROT_DSC_SHORT, "DSC_SHORT" }, { PROT_CHG_SHORT, "CHG_SHORT" },
+		{ PROT_CELL_IMBAL, "CELL_IMBAL" }, { PROT_TEMP_DELTA_L1, "TEMP_DELTA_L1" }, { PROT_TEMP_DELTA_L2, "TEMP_DELTA_L2" },
+		{ PROT_HVIL, "HVIL/EXT_DIS" },
 	};
 
 	for(const auto& protection : protections){
-		if(prot_word & (1UL << protection.bit)){
+		if(prot_word & protection.flag){
 			snprintf(str, size, "%s", protection.name);
 			return true;
 		}

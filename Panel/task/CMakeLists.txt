@@ -1,4 +1,5 @@
 add_library(task STATIC
+	src/bmzBalance.cpp
 	src/bmzInfo.cpp
 	src/bmzTSK.cpp
 	src/canopenTSK.cpp

@@ -19,6 +19,7 @@
 #include <CO_app.h>
 #include "bmzTSK.h"
 #include "bmzInfo.h"
+#include "bmzBalance.h"
 #include "canopenTSK.h"
 
 /*!****************************************************************************
@@ -117,6 +118,7 @@ void canopenTSK(void* pPrm){
 		check_online();
 		canopen_app_process();
 		bmzInfo_process();
+		bmzBalance_process();
 	}
 }
 
