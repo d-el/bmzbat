@@ -7,12 +7,12 @@ MCU: STM32F407VG.
 ### Requirements
 toolchain arm-none-eabi 10.3 or higher  
 gcc / g++ 7.5.0 or higher  
-cmake 3.14 or higher  
-libjsoncpp-dev  
+cmake 3.17 or higher  
 crc32  
 xPack xPack OpenOCD v0.12.0-7 or higher   
 
 ### Build project
+>git submodule update --init  
 >mkdir build  
 >cd build  
 >cmake .. -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=../toolchain.cmake  
