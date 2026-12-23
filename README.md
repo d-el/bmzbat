@@ -118,8 +118,8 @@ BMZ 16S BMS DIAGNOSTIC REPORT (2026-12-23 02:00:28)
                               C09:3326   C10:3326   C11:3326   C12:3326   C13:3325   C14:3326   C15:3326   C16:3326 
   Battery Current (0x2061)  : -3 mA (-0.003 A)
   Temp Sensors (0x2031)     : T1:26C, T2:27C, T3:25C, T4:25C, T5:25C, T6:25C
-  Capacity Counters (0x2023): 58400 / 50400
-  SOH / Energy (0x2133)     : 1006 / 1004
+  Pack V Limits (0x2023)    : 58400 mV max / 50400 mV min
+  Current Calib (0x2133)    : gain 1.006 dsg / 1.004 chg
 
 [3] POWER FETs, LIVE STATUS (0x3070) & FAULT LOGS (0x3011 .. 0x3054)
   Power FETs (0x3011)       : FET_CH1=1, FET_CH2=1, FET_CH3=1, SW_INHIBIT_1=0, SW_INHIBIT_2=0
@@ -406,13 +406,14 @@ SDO communication uses `RX = 0x480 + id` (Client → BMS) and `TX = 0x4C0 + id` 
 | Index | SubIndex | Type | Description |
 | :--- | :--- | :--- | :--- |
 | `0x2001` | `0x00..0x0F` | `uint16` | Cell voltages `C01..C16` in mV (valid range `1500..4500`) |
-| `0x2023` | `0x01`, `0x02` | `uint32` | Capacity / Ah counters |
+| `0x2023` | `0x01`, `0x02` | `uint32` | Pack voltage limits, the highest and the lowest one (mV). Constants of the pack configuration (`16 × 3650` and `16 × 3150` mV), not counters. BMS does not report its capacity |
 | `0x2031` | `0x00` | `int8[4]` | Temperature sensors `T1..T4` (°C) |
 | `0x2031` | `0x01` | `int8[2]` | Temperature sensors `T5..T6` (°C) |
 | `0x2061` | `0x01` | `int32` | Pack current in milliamperes (mA) |
 | `0x2081` | `0x01` | `uint8` | Balancing mask low byte (Cells 1–8) |
 | `0x2081` | `0x02` | `uint8` | Balancing mask high byte (Cells 9–16) |
-| `0x2133` | `0x01`, `0x02` | `uint32` | SOH / energy counters |
+| `0x2133` | `0x01`, `0x02` | `uint32` | Pack current calibration gains in `1/1000`: discharge (`0x01`) and charge (`0x02`), valid range `850..1150` |
+| `0x2133` | `0x03` | `int32` | Pack current calibration offset in mA, valid range `-3600..3600`: `I = (raw - offset) * gain / 1000`. If any of the three values is out of range, no calibration is applied |
 | `0x2230` | `0x01` | `uint32` (W) | Service mode unlock key (`0x23482121`) |
 
 ### 7.3. Status Registers, Power FETs, Fault Logs & Maintenance (`0x3011` .. `0x3070`)

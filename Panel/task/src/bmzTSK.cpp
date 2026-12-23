@@ -206,6 +206,16 @@ uint8_t Battery::get_cells_number(){
 	return num;
 }
 
+uint16_t Battery::get_alarm_mask(){
+	uint16_t mask = 0;
+	for(size_t i = 0; i < batteries.size(); i++){
+		if(batteries[i].is_online() && batteries[i].alarm){
+			mask |= 1 << i;
+		}
+	}
+	return mask;
+}
+
 uint32_t Battery::get_avg_voltage(){
 	int32_t sum = 0;
 	int32_t num = 0;
@@ -232,12 +242,17 @@ uint32_t Battery::get_rem_cap(){
 	int32_t sum = 0;
 	for(const auto& item : batteries){
 		if(item.is_online()){
-			sum += (2500/*W*h*/ * item.soc) / 100;
+			sum += (RATED_ENERGY * item.soc) / 100;
 		}
 	}
 	return sum;
 }
 
+
+uint16_t Battery::get_capacity(){
+	uint32_t energy = RATED_ENERGY * get_cells_number(); // Wh
+	return (energy * 1000 + RATED_VOLTAGE / 2) / RATED_VOLTAGE;
+}
 
 uint8_t Battery::get_rem_pc(){
 	int32_t sum = 0;

@@ -33,6 +33,8 @@ class Battery{
 public:
 	static constexpr uint8_t NODE_ID_FIRST = 1; // First node id in battery chain
 	static constexpr int8_t ID_OFFLINE = 0;
+	static constexpr uint32_t RATED_ENERGY = 2500; // Wh, BMS does not report it
+	static constexpr uint32_t RATED_VOLTAGE = 51200; // mV, 16S LFP
 
 	enum{
 		MODE_BAL_ON = 1 << 0,
@@ -138,9 +140,11 @@ public:
 	static Battery* get_by_node(uint8_t node_id); // nullptr if node_id is out of range
 	static Battery* get_battery(uint8_t number); // Online battery by its order, nullptr if there is no such
 	static uint8_t get_cells_number(); // Number of online batteries
+	static uint16_t get_alarm_mask(); // Online batteries with alarm, bit 0 - NODE_ID_FIRST
 	static uint32_t get_avg_voltage(); // X_XXX V
 	static int32_t get_sum_curent(); // X_XX A
 	static uint32_t get_rem_cap();
+	static uint16_t get_capacity(); // X Ah, sum of all online batteries
 	static uint8_t get_rem_pc();
 	static int8_t get_max_temperature();
 };

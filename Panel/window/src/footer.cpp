@@ -28,6 +28,32 @@
 #include "bmzTSK.h"
 
 /*!****************************************************************************
+ * @brief	Print the alarm of the battery in the bottom line. If there are several ones, switch them every 2 s
+ * @return	false if there are no alarms
+ */
+static bool printAlarm(Disp& disp){
+	uint16_t mask = Battery::get_alarm_mask();
+	if(mask == 0){
+		return false;
+	}
+	uint8_t skip = xTaskGetTickCount() / pdMS_TO_TICKS(2000) % __builtin_popcount(mask);
+	while(skip--){
+		mask &= mask - 1;
+	}
+	uint8_t node_id = Battery::NODE_ID_FIRST + __builtin_ctz(mask);
+
+	char error[20] = "alarm";
+	Battery::get_by_node(node_id)->get_first_error(error, sizeof(error));
+	char str[160 / 6 + 1];
+	snprintf(str, sizeof(str), "Bat %u: %-26s", node_id, error); // Spaces make the red line of the full width
+	disp.fillRect(0, 119, 160, 9, red);
+	disp.setColor(red, white);
+	disp.putStr(0, 120, &font6x8, str);
+	disp.setColor(black, white);
+	return true;
+}
+
+/*!****************************************************************************
  * @brief
  */
 void printFooter(Disp& disp){
@@ -48,22 +74,25 @@ void printFooter(Disp& disp){
 	snprintf(str, sizeof(str), "%s%03" PRIu32 ".%01" PRIu32 " W", minus ? "-" : "", power / 10, power % 10);
 	disp.putStr(0, 110, &font6x8, str);
 
-	//Print regulator temperature
-	int16_t t = Battery::get_max_temperature();
-	snprintf(str, sizeof(str), "%2" PRIi16" \xB0\x43", t);
-	disp.putStr(0, 120, &font6x8, str);
-
-	snprintf(str, sizeof(str), "Bat %" PRIi16"", Battery::get_cells_number());
-	disp.putStr(60, 120, &font6x8, str);
-
 	//Print time
 	struct tm tm;
 	time_t unixTime = time(NULL);
 	localtime_r(&unixTime, &tm);
 	strftime(str, sizeof(str), "%H:%M:%S", &tm);
 	disp.putStr(110, 110, &font6x8, str);
-	strftime(str, sizeof(str), "%d.%m.%y", &tm);
-	disp.putStr(110, 120, &font6x8, str);
+
+	if(!printAlarm(disp)){
+		//Print battery temperature
+		int16_t t = Battery::get_max_temperature();
+		snprintf(str, sizeof(str), "%2" PRIi16" \xB0\x43", t);
+		disp.putStr(0, 120, &font6x8, str);
+
+		snprintf(str, sizeof(str), "Bat %" PRIi16"", Battery::get_cells_number());
+		disp.putStr(60, 120, &font6x8, str);
+
+		strftime(str, sizeof(str), "%d.%m.%y", &tm);
+		disp.putStr(110, 120, &font6x8, str);
+	}
 
 	//Print LAN status
 	static TickType_t xTime;

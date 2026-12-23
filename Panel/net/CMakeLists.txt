@@ -4,6 +4,7 @@ add_library(net STATIC
 	src/interconnect.cpp
 	src/modbusServerTSK.cpp
 	src/sntp.c
+	src/webData.cpp
 	)
 
 target_include_directories(net PUBLIC
@@ -12,4 +13,4 @@ target_include_directories(net PUBLIC
 
 target_compile_definitions(net PRIVATE "PAGE_DATA_ATTRIBUTE=__attribute__((section(\".ccmbss\")))")
 
-target_link_libraries(net lwip freemodbus)
+target_link_libraries(net lwip freemodbus regulator task)

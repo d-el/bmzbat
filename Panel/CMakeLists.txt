@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.6)
 
 project(bmzbat
-	VERSION 0.0.1
+	VERSION 0.1.1
 	LANGUAGES CXX C
 	)
 

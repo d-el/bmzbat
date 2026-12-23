@@ -21,4 +21,9 @@ target_include_directories(canopen PUBLIC
 	${CANOPENNODE}
 	)
 
+target_compile_definitions(canopen PRIVATE
+	"CO_BSS_ATTRIBUTE=__attribute__((section(\".ccmbss\")))"
+	"OD_DATA_ATTRIBUTE=__attribute__((section(\".ccmdata\")))"
+	)
+
 target_link_libraries(canopen freertos hal utils)

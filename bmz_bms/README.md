@@ -19,6 +19,7 @@ Key features:
   * `sdo.py` — BMZ SDO client (`RX=0x480+id`, `TX=0x4C0+id`), BMS wakeup polling, service mode unlock, cell voltage reader, log clearing, and MCU reboot helpers.
   * `formatting.py` — Terminal cell grid formatters, bitmask decoders, and ANSI escape strippers.
   * `__init__.py` — Public API re-exports.
+* **`.gitignore`** — Excludes generated diagnostic reports (`bmz_report*.txt`), logs, Python cache, virtual environments, and editor files from version control.
 
 ---
 
@@ -45,7 +46,7 @@ Reads all diagnostic sections (device passport `0x1001..0x1010`, 16S cell voltag
 ```bash
 python3 bmz_diag.py --channel can0 --node-id 1
 ```
-* Prints a color-coded report to the terminal and automatically saves a clean, ANSI-free copy to **`bmz_report.txt`**.
+* Prints a color-coded report to the terminal and automatically saves a clean, ANSI-free copy to **`bmz_report.txt`** (ignored by Git via `.gitignore`).
 
 ### `bmz_diag.py` CLI Arguments
 

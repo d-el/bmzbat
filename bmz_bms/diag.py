@@ -157,12 +157,17 @@ def generate_full_report(sdo, use_color: bool = True) -> str:
         temps = [f"T{i + 1}:{struct.unpack('<b', bytes([b]))[0]}C" for i, b in enumerate(t_bytes)]
         out.append(f"  Temp Sensors (0x2031)     : {', '.join(temps)}")
 
-    ah_1, ah_2 = sdo_read(sdo, 0x2023, 0x01), sdo_read(sdo, 0x2023, 0x02)
-    soh_1, soh_2 = sdo_read(sdo, 0x2133, 0x01), sdo_read(sdo, 0x2133, 0x02)
-    if ah_1 and ah_2:
-        out.append(f"  Capacity Counters (0x2023): {struct.unpack('<I', ah_1)[0]} / {struct.unpack('<I', ah_2)[0]}")
-    if soh_1 and soh_2:
-        out.append(f"  SOH / Energy (0x2133)     : {struct.unpack('<I', soh_1)[0]} / {struct.unpack('<I', soh_2)[0]}")
+    v_max, v_min = sdo_read(sdo, 0x2023, 0x01), sdo_read(sdo, 0x2023, 0x02)
+    if v_max and v_min:
+        out.append(f"  Pack V Limits (0x2023)    : {struct.unpack('<I', v_max)[0]} mV max / {struct.unpack('<I', v_min)[0]} mV min")
+
+    # Calibration of the pack current: I = (raw - offset) * gain / 1000
+    gain_dsg, gain_chg, offset = (sdo_read(sdo, 0x2133, sub) for sub in (0x01, 0x02, 0x03))
+    if gain_dsg and gain_chg:
+        line = f"  Current Calib (0x2133)    : gain {struct.unpack('<i', gain_dsg)[0] / 1000:.3f} dsg / {struct.unpack('<i', gain_chg)[0] / 1000:.3f} chg"
+        if offset and len(offset) == 4:
+            line += f", offset {struct.unpack('<i', offset)[0]} mA"
+        out.append(line)
 
     out.append("")
     out.append("[3] POWER FETs, LIVE STATUS (0x3070) & FAULT LOGS (0x3011 .. 0x3054)")

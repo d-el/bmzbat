@@ -48,6 +48,12 @@ extern "C" {
 /* Stack configuration override default values.
  * For more information see file CO_config.h. */
 
+/* Memory for the stack objects is taken from the static pool instead of the heap, see CO_driver.c */
+void* CO_poolAlloc(size_t num, size_t size);
+void CO_poolFree(void* ptr);
+#define CO_alloc(num, size) CO_poolAlloc((num), (size))
+#define CO_free(ptr)		CO_poolFree((ptr))
+
 /* Basic definitions. If big endian, CO_SWAP_xx macros must swap bytes. */
 #define CO_LITTLE_ENDIAN
 #define CO_SWAP_16(x) x
@@ -67,9 +73,9 @@ typedef double float64_t;
  * This is platform specific
  */
 typedef struct {
-    uint32_t ident;  /*!< Standard identifier */
-    uint8_t dlc;     /*!< Data length */
-    uint8_t data[8]; /*!< Received data */
+	uint32_t ident;  /*!< Standard identifier */
+	uint8_t dlc;     /*!< Data length */
+	uint8_t data[8]; /*!< Received data */
 } CO_CANrxMsg_t;
 
 /* Access to received CAN message */
@@ -79,61 +85,61 @@ typedef struct {
 
 /* Received message object */
 typedef struct {
-    uint16_t ident;
-    uint16_t mask;
-    void* object;
-    void (*CANrx_callback)(void* object, void* message);
+	uint16_t ident;
+	uint16_t mask;
+	void* object;
+	void (*CANrx_callback)(void* object, void* message);
 } CO_CANrx_t;
 
 /* Transmit message object */
 typedef struct {
-    uint32_t ident;
-    uint8_t DLC;
-    uint8_t data[8];
-    volatile bool_t bufferFull;
-    volatile bool_t syncFlag;
+	uint32_t ident;
+	uint8_t DLC;
+	uint8_t data[8];
+	volatile bool_t bufferFull;
+	volatile bool_t syncFlag;
 } CO_CANtx_t;
 
 /* CAN module object */
 typedef struct {
-    void* CANptr;
-    CO_CANrx_t* rxArray;
-    uint16_t rxSize;
-    CO_CANtx_t* txArray;
-    uint16_t txSize;
-    uint16_t CANerrorStatus;
-    volatile bool_t CANnormal;
-    volatile bool_t useCANrxFilters;
-    volatile bool_t bufferInhibitFlag;
-    volatile bool_t firstCANtxMessage;
-    volatile uint16_t CANtxCount;
-    uint32_t errOld;
+	void* CANptr;
+	CO_CANrx_t* rxArray;
+	uint16_t rxSize;
+	CO_CANtx_t* txArray;
+	uint16_t txSize;
+	uint16_t CANerrorStatus;
+	volatile bool_t CANnormal;
+	volatile bool_t useCANrxFilters;
+	volatile bool_t bufferInhibitFlag;
+	volatile bool_t firstCANtxMessage;
+	volatile uint16_t CANtxCount;
+	uint32_t errOld;
 
 } CO_CANmodule_t;
 
 /* Data storage object for one entry */
 typedef struct {
-    void* addr;
-    size_t len;
-    uint8_t subIndexOD;
-    uint8_t attr;
-    /* Additional variables (target specific) */
-    void* addrNV;
+	void* addr;
+	size_t len;
+	uint8_t subIndexOD;
+	uint8_t attr;
+	/* Additional variables (target specific) */
+	void* addrNV;
 } CO_storage_entry_t;
 
 /* Synchronization between CAN receive and message processing threads. */
 #define CO_MemoryBarrier()
 #define CO_FLAG_READ(rxNew) ((rxNew) != NULL)
 #define CO_FLAG_SET(rxNew)                                                                                             \
-    do {                                                                                                               \
-        CO_MemoryBarrier();                                                                                            \
-        rxNew = (void*)1L;                                                                                             \
-    } while (0)
+	do {                                                                                                               \
+		CO_MemoryBarrier();                                                                                            \
+		rxNew = (void*)1L;                                                                                             \
+	} while (0)
 #define CO_FLAG_CLEAR(rxNew)                                                                                           \
-    do {                                                                                                               \
-        CO_MemoryBarrier();                                                                                            \
-        rxNew = NULL;                                                                                                  \
-    } while (0)
+	do {                                                                                                               \
+		CO_MemoryBarrier();                                                                                            \
+		rxNew = NULL;                                                                                                  \
+	} while (0)
 
 /*
  * With the STM32 port, we can lock interrupts in at least 2 ways:
@@ -197,27 +203,27 @@ typedef struct {
 
 /* Setup the generic interrupt management system */
 #define CO_LOCK_GENERIC(localvarname)                                                                                  \
-    do {                                                                                                               \
-        uint32_t localvarname = __get_BASEPRI();                                                                       \
-        __set_BASEPRI_MAX(CO_LOCK_BASEPRI_PRIO_LEVEL << (8UL - CO_LOCK_BASEPRI_NVIC_PRIO_BITS));                       \
-        __DSB();                                                                                                       \
-        __ISB();
+	do {                                                                                                               \
+		uint32_t localvarname = __get_BASEPRI();                                                                       \
+		__set_BASEPRI_MAX(CO_LOCK_BASEPRI_PRIO_LEVEL << (8UL - CO_LOCK_BASEPRI_NVIC_PRIO_BITS));                       \
+		__DSB();                                                                                                       \
+		__ISB();
 #define CO_UNLOCK_GENERIC(localvarname)                                                                                \
-    __set_BASEPRI(localvarname);                                                                                       \
-    __DSB();                                                                                                           \
-    __ISB();                                                                                                           \
-    }                                                                                                                  \
-    while (0)
+	__set_BASEPRI(localvarname);                                                                                       \
+	__DSB();                                                                                                           \
+	__ISB();                                                                                                           \
+	}                                                                                                                  \
+	while (0)
 #else
 /* Setup the generic interrupt management system */
 #define CO_LOCK_GENERIC(localvarname)                                                                                  \
-    do {                                                                                                               \
-        uint32_t localvarname = __get_PRIMASK();                                                                       \
-        __disable_irq();
+	do {                                                                                                               \
+		uint32_t localvarname = __get_PRIMASK();                                                                       \
+		__disable_irq();
 #define CO_UNLOCK_GENERIC(localvarname)                                                                                \
-    __set_PRIMASK(localvarname);                                                                                       \
-    }                                                                                                                  \
-    while (0)
+	__set_PRIMASK(localvarname);                                                                                       \
+	}                                                                                                                  \
+	while (0)
 #endif /* */
 
 /* (un)lock critical section in CO_CANsend() */

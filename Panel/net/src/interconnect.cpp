@@ -59,10 +59,10 @@ static void interconnect_recv(void *arg, struct udp_pcb* pcb, struct pbuf *p, co
 		interconnect_t* trk = (interconnect_t*)p->payload;
 		Prm::trackingStatus.val = 1;
 		bool regenable = false;
-		reg_enableGet(&regenable);
-		if(regenable != trk->enabled){
-			reg_enableSet(trk->enabled);
-		}
+		//reg_enableGet(&regenable);
+		//if(regenable != trk->enabled){
+			//reg_enableSet(trk->enabled);
+		//}
 		//reg_currentSet(trk->current_set);
 		//reg_voltageSet(trk->voltage_set);
 		//reg_crangeSet((regCrange_t)trk->crange);

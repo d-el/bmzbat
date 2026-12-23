@@ -20,30 +20,30 @@
 
 /* OD data declaration of all groups */
 typedef struct {
-    uint32_t x1000_deviceType;
-    uint16_t x1017_producerHeartbeatTime;
-    struct {
-        uint8_t highestSub_indexSupported;
-        uint32_t vendor_ID;
-        uint32_t productCode;
-        uint32_t revisionNumber;
-        uint32_t serialNumber;
-    } x1018_identity;
-    struct {
-        uint8_t highestSub_indexSupported;
-        uint32_t COB_IDClientToServerTx;
-        uint32_t COB_IDServerToClientRx;
-        uint8_t node_IDOfTheSDOServer;
-    } x1280_SDOClientParameter;
+	uint32_t x1000_deviceType;
+	uint16_t x1017_producerHeartbeatTime;
+	struct {
+		uint8_t highestSub_indexSupported;
+		uint32_t vendor_ID;
+		uint32_t productCode;
+		uint32_t revisionNumber;
+		uint32_t serialNumber;
+	} x1018_identity;
+	struct {
+		uint8_t highestSub_indexSupported;
+		uint32_t COB_IDClientToServerTx;
+		uint32_t COB_IDServerToClientRx;
+		uint8_t node_IDOfTheSDOServer;
+	} x1280_SDOClientParameter;
 } OD_PERSIST_COMM_t;
 
 typedef struct {
-    uint8_t x1001_errorRegister;
-    struct {
-        uint8_t highestSub_indexSupported;
-        uint32_t COB_IDClientToServerRx;
-        uint32_t COB_IDServerToClientTx;
-    } x1200_SDOServerParameter;
+	uint8_t x1001_errorRegister;
+	struct {
+		uint8_t highestSub_indexSupported;
+		uint32_t COB_IDClientToServerRx;
+		uint32_t COB_IDServerToClientTx;
+	} x1200_SDOServerParameter;
 } OD_RAM_t;
 
 extern OD_PERSIST_COMM_t OD_PERSIST_COMM;

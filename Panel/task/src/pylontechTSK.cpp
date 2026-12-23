@@ -21,6 +21,7 @@
 #include <plog.h>
 #include "bmzTSK.h"
 #include "pylontech.h"
+#include "regulatorConnTSK.h"
 
 /*!****************************************************************************
  * MEMORY
@@ -157,6 +158,9 @@ void pylontechTSK(void* pPrm){
 
 	while(1){
 		ssize_t length = serial_recv(bff, sizeof(bff), 1000/*timeout*/);
+
+		// There is no capacity in the requests 0x61..0x63, it is written to the inverter by Modbus
+		reg_setBatteryCapacity(Battery::get_capacity());
 
 		if(length > 0 && PylonParser::parse(bff, length, request) == PylonParser::Result::OK){
 			uint8_t batnum = (request.address & 0xF0) >> 4;

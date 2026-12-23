@@ -19,18 +19,18 @@ extern "C" {
 #endif
 
 typedef struct {
-    uint8_t desiredNodeID; /*This is the Node ID that you ask the CANOpen stack to assign to your device, although it
-                            * might not always be the final NodeID, after calling canopen_app_init() you should check
-                            * ActiveNodeID of CANopenNodeSTM32 structure for assigned Node ID.
-                            */
-    uint8_t activeNodeID;  /* Assigned Node ID */
-    uint16_t baudrate;     /* Bitrate in kbit/s, hal/can.c supports only 500 */
+	uint8_t desiredNodeID; /*This is the Node ID that you ask the CANOpen stack to assign to your device, although it
+							* might not always be the final NodeID, after calling canopen_app_init() you should check
+							* ActiveNodeID of CANopenNodeSTM32 structure for assigned Node ID.
+							*/
+	uint8_t activeNodeID;  /* Assigned Node ID */
+	uint16_t baudrate;     /* Bitrate in kbit/s, hal/can.c supports only 500 */
 
-    can_type* CANHandle; /* CAN peripheral used for all CANopen communication */
+	can_type* CANHandle; /* CAN peripheral used for all CANopen communication */
 
-    uint8_t outStatusLEDGreen; // This will be updated by the stack - Use them for the LED management
-    uint8_t outStatusLEDRed;   // This will be updated by the stack - Use them for the LED management
-    CO_t* canOpenStack;
+	uint8_t outStatusLEDGreen; // This will be updated by the stack - Use them for the LED management
+	uint8_t outStatusLEDRed;   // This will be updated by the stack - Use them for the LED management
+	CO_t* canOpenStack;
 
 } CANopenNodeSTM32;
 

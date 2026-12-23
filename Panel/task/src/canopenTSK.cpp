@@ -25,7 +25,7 @@
 /*!****************************************************************************
  * MEMORY
  */
-#define LOG_LOCAL_LEVEL P_LOG_ERROR /*P_LOG_ERROR P_LOG_DEBUG P_LOG_VERBOSE*/
+#define LOG_LOCAL_LEVEL P_LOG_WARN /*P_LOG_ERROR P_LOG_DEBUG P_LOG_VERBOSE*/
 static const char *logTag = "canopen";
 
 // CANopen node id of the panel, must be in the range 32..63, see CO_config.h
@@ -162,7 +162,7 @@ static void check_online(){
 	for(uint8_t node_id = Battery::NODE_ID_FIRST; (battery = Battery::get_by_node(node_id)) != nullptr; node_id++){
 		if(battery->is_online() && now - battery->last_rx >= BATTERY_TIMEOUT){
 			battery->set_offline();
-			P_LOGE(logTag, "Battery %u is offline", node_id);
+			P_LOGW(logTag, "Battery %u is offline", node_id);
 		}
 	}
 }

@@ -49,6 +49,7 @@ typedef struct {
 	beepmem_type ccToCv;
 	beepmem_type chargeFinish;
 	beepmem_type error;
+	beepmem_type alarm;
 } uibeep_type;
 
 typedef struct {

@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <FreeRTOS.h>
 #include <task.h>
+#include <timers.h>
 #include <queue.h>
 #include <semphr.h>
 #include <plog.h>
@@ -34,6 +35,8 @@
 
 
 #define BASE_TSK_PERIOD		(20) //[ms]
+#define INV_READ_PERIOD		(200) //[ms]
+#define ALARM_SOUND_PERIOD	(60 * 1000) //[ms]
 
 #define MENU_ITEM_FONT		font8x12
 #define MENU_ITEM_H			13
@@ -259,18 +262,224 @@ void batInfo(Disp& disp, uint8_t page, bool singlePage){
 			printDate(60, "Flash", BatteryInfo::VAL_FLASH_DATE);
 		}
 
-		//Print status bar
-		printFooter(disp);
-
 		disp.flushfill(&ui.color.background);
 		//Cyclic delay
 		vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(BASE_TSK_PERIOD));
 	}
 }
 
-void invertorInfo(Disp& disp){
+// Data of the inverter screens
+static struct {
+	regId_t id;
+	regDay_t day;
+	uint16_t pvDay;
+	regFaults_t faults;
+	uint16_t gridVoltage;
+	regGridPower_t gridPower;
+	regSources_t sources;
+	regBms_t bms;
+} inv;
+
+/*!****************************************************************************
+ * @brief	Print list of the active bits, returns number of the next line
+ */
+static uint8_t printInvBits(Disp& disp, uint8_t line, char prefix, const uint16_t* regs, uint8_t number){
+	static const struct {
+		char prefix;
+		uint8_t code;
+		const char* name;
+	} names[] = {
+		{ 'W', 2, "Fan" },
+		{ 'W', 3, "Grid phase" },
+		{ 'W', 4, "Meter comm" },
+		{ 'W', 31, "Battery loss" },
+		{ 'W', 32, "Parallel comm" },
+		{ 'F', 7, "DC/DC soft start" },
+		{ 'F', 10, "Aux power" },
+		{ 'F', 13, "Mode changed" },
+		{ 'F', 18, "AC overcurrent" },
+		{ 'F', 20, "DC overcurrent" },
+		{ 'F', 23, "AC leakage" },
+		{ 'F', 24, "DC insulation" },
+		{ 'F', 26, "DC bus unbalance" },
+		{ 'F', 29, "Parallel cable" },
+		{ 'F', 35, "No AC grid" },
+		{ 'F', 42, "AC low voltage" },
+		{ 'F', 47, "AC frequency" },
+		{ 'F', 56, "DC bus low" },
+		{ 'F', 63, "ARC fault" },
+		{ 'F', 64, "Overheat" },
+	};
+	const uint8_t lines = 9;
+	for(uint8_t bit = 0; bit < number * 16 && line < lines; bit++){
+		if(regs[bit / 16] & (1 << (bit % 16))){
+			const char* name = "";
+			for(const auto& n : names){
+				if(n.prefix == prefix && n.code == bit + 1){
+					name = n.name;
+				}
+			}
+			char str[21];
+			snprintf(str, sizeof(str), "%c%02u %s", prefix, bit + 1u, name);
+			disp.putStr(0, 12 + 12 * line, &MENU_ITEM_FONT, str);
+			line++;
+		}
+	}
+	return line;
+}
+
+/*!****************************************************************************
+ * @brief	Print identifiers of the inverter
+ */
+static void printInvId(Disp& disp){
+	static const struct {
+		uint16_t type;
+		const char* name;
+	} types[] = {
+		{ 0x0002, "String" },
+		{ 0x0003, "1ph hybrid" },
+		{ 0x0004, "Micro" },
+		{ 0x0005, "3ph LV hybrid" },
+		{ 0x0006, "3ph HV hybrid" },
+		{ 0x0500, "3ph LV hybrid" },
+	};
+	const regId_t& id = inv.id;
+	char str[21];
+
+	snprintf(str, sizeof(str), "0x%04X", id.deviceType);
+	for(const auto& t : types){
+		if(t.type == id.deviceType){
+			snprintf(str, sizeof(str), "%s", t.name);
+		}
+	}
+	outItemString(disp, 0, 12, "type", str);
+
+	const uint8_t snLen = sizeof(id.sn);
+	for(uint8_t i = 0; i < snLen; i++){
+		char c = i % 2 ? id.sn[i / 2] & 0xFF : id.sn[i / 2] >> 8;
+		str[i] = c >= ' ' && c <= '~' ? c : '?';
+	}
+	str[snLen] = 0;
+	outItemString(disp, 0, 24, "sn", str);
+
+	snprintf(str, sizeof(str), "%04X-%04X-%04X", id.mainVersion[2], id.mainVersion[1], id.mainVersion[0]);
+	outItemString(disp, 0, 36, "main", str);
+	snprintf(str, sizeof(str), "%04X-%04X", id.commVersionHi, id.commVersionLo);
+	outItemString(disp, 0, 48, "hmi", str);
+	snprintf(str, sizeof(str), "%u.%u", id.protocolVersion >> 8, id.protocolVersion & 0xFF);
+	outItemString(disp, 0, 60, "protocol", str);
+	printParameter(disp, 0, 72, "address", id.modbusAddress, 0, "");
+	printParameter(disp, 0, 84, "phases", id.mpptPhases & 0x0F, 0, "");
+	printParameter(disp, 0, 96, "mppt", (id.mpptPhases >> 8) & 0x0F, 0, "");
+}
+
+/*!****************************************************************************
+ * @brief	Inverter pages, which are read on request
+ */
+static void printInvPage(Disp& disp, uint8_t page){
+	char str[21];
+	if(page == INV_POWER){
+		outItemString(disp, 0, 12, "grid", inv.sources.gridConnected ? "on" : "off");
+		printParameter(disp, 0, 24, "grid v", inv.gridVoltage, 1, "V");
+		printParameter(disp, 0, 36, "grid f", inv.day.gridFrequency, 2, "Hz");
+		printParameter(disp, 0, 48, "grid p", inv.gridPower.grid, 0, "W");
+		printParameter(disp, 0, 60, "invertor p", inv.gridPower.invertor, 0, "W");
+		printParameter(disp, 0, 72, "load p", inv.gridPower.load, 0, "W");
+		printParameter(disp, 0, 84, "bat p", inv.sources.battery, 0, "W");
+		printParameter(disp, 0, 96, "pv1 p", inv.sources.pv1, 0, "W");
+		printParameter(disp, 0, 108, "pv2 p", inv.sources.pv2, 0, "W");
+	}else if(page == INV_BMS){
+		printParameter(disp, 0, 12, "voltage", inv.bms.voltage, 2, "V");
+		printParameter(disp, 0, 24, "current", inv.bms.current, 0, "A");
+		printParameter(disp, 0, 36, "soc", inv.bms.soc, 0, "%");
+		printParameter(disp, 0, 48, "dischLim v", inv.bms.dischargeVoltage, 2, "V");
+		printParameter(disp, 0, 60, "dischLim i", inv.bms.dischargeCurrent, 0, "A");
+		snprintf(str, sizeof(str), "%u/%uA", inv.bms.maxChargeCurrent, inv.bms.maxDischargeCurrent);
+		outItemString(disp, 0, 72, "max i", str);
+		printParameter(disp, 0, 84, "protocol", inv.bms.protocol, 0, "");
+		disp.setContentColor(inv.bms.alarm ? red : white);
+		snprintf(str, sizeof(str), "0x%04X", inv.bms.alarm);
+		outItemString(disp, 0, 96, "alarm", str);
+		disp.setContentColor(inv.bms.fault ? red : white);
+		snprintf(str, sizeof(str), "0x%04X", inv.bms.fault);
+		outItemString(disp, 0, 108, "fault", str);
+	}else if(page == INV_FAULTS){
+		uint16_t warning[2], fault[4]; // The structure is packed
+		memcpy(warning, inv.faults.warning, sizeof(warning));
+		memcpy(fault, inv.faults.fault, sizeof(fault));
+		disp.setContentColor(red);
+		uint8_t line = printInvBits(disp, 0, 'F', fault, 4);
+		line = printInvBits(disp, line, 'W', warning, 2);
+		if(line == 0){
+			disp.setContentColor(white);
+			disp.putStr(0, 12, &MENU_ITEM_FONT, "No faults");
+		}
+	}else if(page == INV_ENERGY){
+		printParameter(disp, 0, 12, "pv", inv.pvDay, 1, "kWh");
+		printParameter(disp, 0, 24, "load", inv.day.load, 1, "kWh");
+		printParameter(disp, 0, 36, "grid import", inv.day.gridImport, 1, "kWh");
+		printParameter(disp, 0, 48, "grid export", inv.day.gridExport, 1, "kWh");
+		printParameter(disp, 0, 60, "bat charge", inv.day.batCharge, 1, "kWh");
+		printParameter(disp, 0, 72, "bat disch", inv.day.batDischarge, 1, "kWh");
+	}else if(page == INV_ID){
+		printInvId(disp);
+	}
+	disp.setContentColor(white);
+}
+
+/*!****************************************************************************
+ * @brief	Read data of the page, one command in a call, so that the keys are not delayed
+ * @return	true if there is data to show
+ */
+static bool readInvPage(uint8_t page, bool reset){
+	using read_t = bool (*)();
+	static const uint8_t stepMax = 4;
+	static const uint8_t failMax = 3;
+	static const read_t reads[INV_NUMBER][stepMax] = {
+		/* INV_STATE */		{},
+		/* INV_BATTERY */	{},
+		/* INV_POWER */		{ []{ return reg_getGridPower(&inv.gridPower); }, []{ return reg_getSources(&inv.sources); },
+							  []{ return reg_getGridVoltage(&inv.gridVoltage); }, []{ return reg_getDay(&inv.day); } },
+		/* INV_BMS */		{ []{ return reg_getBms(&inv.bms); } },
+		/* INV_FAULTS */	{ []{ return reg_getFaults(&inv.faults); } },
+		/* INV_ENERGY */	{ []{ return reg_getDay(&inv.day); }, []{ return reg_getPvDay(&inv.pvDay); } },
+		/* INV_ID */		{ []{ return reg_getId(&inv.id); } },
+	};
+	static uint8_t step;
+	static uint8_t fails[stepMax]; // Consecutive errors, failMax - no data
+	static TickType_t time;
+
+	if(reset){
+		step = 0;
+		memset(fails, failMax, sizeof(fails));
+		time = xTaskGetTickCount() - pdMS_TO_TICKS(INV_READ_PERIOD);
+	}
+	if(xTaskGetTickCount() - time >= pdMS_TO_TICKS(INV_READ_PERIOD)){
+		if(reads[page][step]()){
+			fails[step] = 0;
+		}else if(fails[step] < failMax){
+			fails[step]++;
+		}
+		step++;
+		if(step >= stepMax || reads[page][step] == nullptr){
+			step = 0;
+		}
+		time = xTaskGetTickCount();
+	}
+	for(uint8_t i = 0; i < stepMax && reads[page][i]; i++){
+		if(fails[i] >= failMax){
+			return false;
+		}
+	}
+	return true;
+}
+
+void invertorInfo(Disp& disp, uint8_t page){
+	if(page >= INV_NUMBER){
+		return;
+	}
+	bool reset = true;
 	TickType_t xLastWakeTime = xTaskGetTickCount();
-	uint8_t varParam = 0;
 	char str[64];
 	bool finishBeep = false;
 
@@ -290,10 +499,7 @@ void invertorInfo(Disp& disp){
 
 			}
 			//if(!stateenable){
-				if(keyState(kNext)){
-					varParam++;
-					varParam = varParam & 1;
-				}else if(keyState(kMode)){
+				if(keyState(kMode)){
 					return;
 				}else if(keyState(kUp)){
 					//up = true;
@@ -313,7 +519,7 @@ void invertorInfo(Disp& disp){
 		disp.setContentColor(green);
 		disp.putStr(00, 0, &MENU_ITEM_FONT, "/Invertor");
 		disp.setContentColor(white);
-		if(varParam == 0){
+		if(page == INV_STATE){
 			const char* stat;
 			reg_getStateStr(&stat);
 			snprintf(str, sizeof(str), ": %s", stat);
@@ -324,16 +530,21 @@ void invertorInfo(Disp& disp){
 			printParameter(disp, 0, 60, "power", invState.loadPower, 0, "W");
 			printParameter(disp, 0, 72, "rated_power", invState.ratedPower, 1, "W");
 		}
-		else{
-			printParameter(disp, 0, 12, "dcBus i", invState.dcBusCurrent, 2, "A");
-			printParameter(disp, 0, 24, "dcBus v", invState.dcBusVoltage, 2, "V");
+		else if(page == INV_BATTERY){
+			printParameter(disp, 0, 12, "bat i", invState.batteryCurrent, 2, "A");
+			printParameter(disp, 0, 24, "bat v", invState.batteryVoltage, 2, "V");
 			printParameter(disp, 0, 36, "chargeLim v", invState.batteryChargingVoltage, 2, "V");
 			printParameter(disp, 0, 48, "chargeLim i", invState.batteryChargingCurrentLimit, 0, "A");
-			printParameter(disp, 0, 60, "batMaxCap", invState.batteryMaxCapacity, 0, "Wh");
+			printParameter(disp, 0, 60, "batMaxCap", invState.batteryMaxCapacity, 0, "Ah");
 		}
-
-		//Print status bar
-		printFooter(disp);
+		else{
+			if(readInvPage(page, reset)){
+				printInvPage(disp, page);
+			}else{
+				disp.putStr(0, 12, &MENU_ITEM_FONT, "reading...");
+			}
+			reset = false;
+		}
 
 		disp.flushfill(&ui.color.background);
 		//Cyclic delay
@@ -344,6 +555,37 @@ void invertorInfo(Disp& disp){
 /******************************************************************************
  * Base task
  */
+/*!****************************************************************************
+ * @brief	Alarm sound, called by the timer
+ */
+static void alarmSound(TimerHandle_t timer){
+	(void)timer;
+	if(Battery::get_alarm_mask()){
+		BeepTime(Prm::bpErrOnOff ? ui.beep.alarm.time : 0, ui.beep.alarm.freq);
+	}
+}
+
+/*!****************************************************************************
+ * @brief	Sound at once on a new alarm, then the timer repeats it while there is any alarm.
+ *			The task is deleted when the window is changed, the timer continues to work
+ */
+static void alarmProcess(uint16_t mask){
+	static StaticTimer_t timerBuffer;
+	static TimerHandle_t timer = NULL;
+	static uint16_t prevMask = 0;
+
+	if(timer == NULL){
+		timer = xTimerCreateStatic("alarm", pdMS_TO_TICKS(ALARM_SOUND_PERIOD), pdTRUE, NULL, alarmSound, &timerBuffer);
+	}
+	if(mask & ~prevMask){
+		alarmSound(timer);
+		xTimerReset(timer, 0); // Starts the timer or begins the period again
+	}else if(mask == 0 && prevMask){
+		xTimerStop(timer, 0);
+	}
+	prevMask = mask;
+}
+
 void baseTSK(void *pPrm){
 	Disp& disp = *(Disp*)pPrm;
 	TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -373,11 +615,11 @@ void baseTSK(void *pPrm){
 //							varParam = VAR_VOLT;
 //						}
 					}else if(keyState(kMode)){
-						if(Prm::basepreset.val == VAR_BAT && Battery::get_cells_number() > 0){
-							batInfo(disp, 0, false);
-						}else if(Prm::basepreset.val == VAR_INV){
-							invertorInfo(disp);
-						}
+//						if(Prm::basepreset.val == VAR_BAT && Battery::get_cells_number() > 0){
+//							batInfo(disp, 0, false);
+//						}else if(Prm::basepreset.val == VAR_INV){
+//							invertorInfo(disp);
+//						}
 					}else if(keyState(kFunc)){
 						func = true;
 //					}else if(keyState(kOnOff)){
@@ -499,8 +741,10 @@ void baseTSK(void *pPrm){
 			disp.fillRoundRect(0, 8, 6, 12, 2, red);
 		}
 
+		alarmProcess(Battery::get_alarm_mask());
+
 		if(Battery::get_rem_pc() < 10 && batTime < xTaskGetTickCount()){
-			BeepTime(ui.beep.error.time, ui.beep.error.freq);
+			BeepTime(Prm::bpErrOnOff ? ui.beep.error.time : 0, ui.beep.error.freq);
 			batTime = xTaskGetTickCount() + pdMS_TO_TICKS(10 * 1000);
 		}
 

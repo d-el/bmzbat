@@ -35,6 +35,7 @@ const ui_type ui = {
 		.ccToCv			= { 4500, 50 },
 		.chargeFinish	= { 4100, 2000 },
 		.error			= { 3000, 100 },
+		.alarm			= { 3000, 500 },
 	}
 };
 

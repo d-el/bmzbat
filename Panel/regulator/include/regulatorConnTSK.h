@@ -120,9 +120,81 @@ typedef struct __attribute__ ((packed)){
 	uint16_t batteryMaxCapacity;	///< [X Ah]
 	int16_t batteryChargingCurrentLimit;	///< [X A]
 	uint16_t batteryChargingVoltage;	///< [X_XX V]
-	uint16_t dcBusVoltage;	///< [X_XX V]
-	uint16_t dcBusCurrent;	///< [X_XX A]
+	uint16_t batteryVoltage;	///< [X_XX V]
+	int16_t batteryCurrent;	///< [X_XX A]
 } regState_t;
+
+// Registers 0x0000..0x0012
+typedef struct __attribute__ ((packed)){
+	uint16_t deviceType;
+	uint16_t modbusAddress;
+	uint16_t protocolVersion;	///< [major << 8 | minor]
+	uint16_t sn[5];				///< ASCII, high byte is first
+	uint16_t reserved0[2];
+	uint16_t commVersionLo;		///< [BCD]
+	uint16_t mainVersion[3];	///< [BCD], high part is the last
+	uint16_t commVersionHi;		///< [BCD]
+	uint16_t reserved1;
+	uint16_t ratedPower[2];
+	uint16_t mpptPhases;		///< bits 8..11 - number of MPPT, bits 0..3 - number of phases
+} regId_t;
+
+// Registers 0x0046..0x0054
+typedef struct __attribute__ ((packed)){
+	uint16_t batCharge;		///< [X_X kWh]
+	uint16_t batDischarge;	///< [X_X kWh]
+	uint16_t reserved0[4];
+	uint16_t gridImport;	///< [X_X kWh]
+	uint16_t gridExport;	///< [X_X kWh]
+	uint16_t reserved1;
+	uint16_t gridFrequency;	///< [X_XX Hz]
+	uint16_t reserved2[4];
+	uint16_t load;			///< [X_X kWh]
+} regDay_t;
+
+// Registers 0x0065..0x006A
+typedef struct __attribute__ ((packed)){
+	uint16_t warning[2];
+	uint16_t fault[4];
+} regFaults_t;
+
+// Registers 0x00A9..0x00B2
+typedef struct __attribute__ ((packed)){
+	int16_t grid;			///< [X W], plus is import
+	uint16_t reserved0[5];
+	int16_t invertor;		///< [X W]
+	uint16_t reserved1[2];
+	int16_t load;			///< [X W]
+} regGridPower_t;
+
+// Registers 0x00B8..0x00C2
+typedef struct __attribute__ ((packed)){
+	uint16_t soc;			///< [X %]
+	uint16_t reserved0;
+	uint16_t pv1;			///< [X W]
+	uint16_t pv2;			///< [X W]
+	uint16_t reserved1[2];
+	int16_t battery;		///< [X W], plus is discharge
+	uint16_t reserved2[3];
+	uint16_t gridConnected;
+} regSources_t;
+
+// Registers 0x0139..0x0145, data received by the inverter from the BMS
+typedef struct __attribute__ ((packed)){
+	uint16_t dischargeVoltage;	///< [X_XX V]
+	uint16_t chargeCurrent;		///< [X A]
+	uint16_t dischargeCurrent;	///< [X A]
+	uint16_t soc;				///< [X %]
+	uint16_t voltage;			///< [X_XX V]
+	int16_t current;			///< [X A]
+	uint16_t reserved0;
+	uint16_t maxChargeCurrent;	///< [X A]
+	uint16_t maxDischargeCurrent;	///< [X A]
+	uint16_t alarm;
+	uint16_t fault;
+	uint16_t reserved1;
+	uint16_t protocol;
+} regBms_t;
 
 /******************************************************************************
  * Prototypes for the functions
@@ -134,12 +206,24 @@ bool reg_serialGet(uint32_t* sn);
 bool reg_dacMaxValueGet(int32_t *val);
 
 bool reg_getTarget(regTarget_t *target);
+
+// Reading on request, one command each. Blocks the caller up to the command timeout
+bool reg_getId(regId_t *data);
+bool reg_getDay(regDay_t *data);
+bool reg_getPvDay(uint16_t *data);			///< [X_X kWh]
+bool reg_getFaults(regFaults_t *data);
+bool reg_getGridVoltage(uint16_t *data);	///< [X_X V]
+bool reg_getGridPower(regGridPower_t *data);
+bool reg_getSources(regSources_t *data);
+bool reg_getBms(regBms_t *data);
+
 bool reg_voltageSet(int32_t uV);
 
 bool reg_enableSet(bool state);
 bool reg_enableGet(bool *state);
 bool reg_getState(regState_t *state);
 bool reg_getStateStr(const char** str);
+void reg_setBatteryCapacity(uint16_t capacity);	///< [X Ah], 0 - do not change the setting of the inverter
 
 bool reg_modbusTunnelRequest(uint8_t* req, uint16_t* req_length);
 bool reg_tcpModbusRequest(void** readdata, uint16_t* buflen);

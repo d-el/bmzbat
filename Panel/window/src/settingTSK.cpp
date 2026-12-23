@@ -21,6 +21,7 @@
 #include "menuSystem.h"
 #include "baseTSK.h"
 #include "bmzTSK.h"
+#include "regulatorConnTSK.h"
 
 using namespace Menu;
 
@@ -31,7 +32,8 @@ static Disp* settingDisp;
  */
 ItemState setBright(const MenuItem* m){
 	(void)m;
-	return ItemState { true, "" };
+	setLcdBrightness(Prm::brightness.val * 10);
+	return ItemState{ true, "" };
 }
 
 /*!****************************************************************************
@@ -39,6 +41,7 @@ ItemState setBright(const MenuItem* m){
  */
 ItemState updateDST(const MenuItem* m){
 	(void)m;
+	timezoneUpdate(Prm::timezone.val);
 	return ItemState { true, "" };
 }
 
@@ -47,7 +50,13 @@ ItemState updateDST(const MenuItem* m){
  */
 ItemState getRtcTrim(const MenuItem* m){
 	(void)m;
-	return ItemState { true, "" };
+	int16_t trim = 0;
+	if(rtc_get_calibration(&trim)){
+		Prm::rtctrim.val = trim;
+		return ItemState { true, "" };
+	}else{
+		return ItemState { true, "Get trim error" };
+	}
 }
 
 /*!****************************************************************************
@@ -55,7 +64,11 @@ ItemState getRtcTrim(const MenuItem* m){
  */
 ItemState setRtcTrim(const MenuItem* m){
 	(void)m;
-	return ItemState { true, "" };
+	if(rtc_set_calibration(Prm::rtctrim.val)){
+		return ItemState { true, "" };
+	}else{
+		return ItemState { true, "Set trim error" };
+	}
 }
 
 /*!****************************************************************************
@@ -63,6 +76,7 @@ ItemState setRtcTrim(const MenuItem* m){
  */
 ItemState rtcSelect(const MenuItem* m){
 	(void)m;
+	Prm::utcTime.val = time(NULL);
 	return ItemState { true, "" };
 }
 
@@ -71,6 +85,7 @@ ItemState rtcSelect(const MenuItem* m){
  */
 ItemState rtcUnselect(const MenuItem* m){
 	(void)m;
+	rtc_setTimeUnix(Prm::utcTime.val);
 	return ItemState { true, "" };
 }
 
@@ -79,6 +94,7 @@ ItemState rtcUnselect(const MenuItem* m){
  */
 ItemState netUpdate(const MenuItem* m){
 	(void)m;
+	netSettingUpdate();
 	return ItemState { true, "" };
 }
 
@@ -98,6 +114,23 @@ ItemState batteryScreen(const MenuItem* history[], uint8_t historyIndex){
 	return ItemState { true, "" };
 }
 
+/*!****************************************************************************
+ * @brief    Check the connection with the inverter
+ */
+ItemState checkInvertor(const MenuItem* m){
+	(void)m;
+	regState_t state;
+	return ItemState { reg_getState(&state), "No connection" };
+}
+
+/*!****************************************************************************
+ * @brief    Inverter screen, arg is the number of the page
+ */
+ItemState invertorScreen(const MenuItem* history[], uint8_t historyIndex){
+	invertorInfo(*settingDisp, history[historyIndex - 1]->arg);
+	return ItemState { true, "" };
+}
+
 extern const MenuItem
 m1,
 	m10,
@@ -112,6 +145,15 @@ m1,
 	m1s5,
 	m1s6,
 	m1s7,
+
+mi,
+	mi0,
+	mi1,
+	mi2,
+	mi3,
+	mi4,
+	mi5,
+	mi6,
 
 m2,
 	m20,
@@ -150,12 +192,10 @@ m5,
 	m50,
 	m51,
 	m52,
-	m53,
-	m54,
 m6;
 
 const MenuItem
-m1("Battery", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr, &m10),
+m1("Battery", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &mi, nullptr, &m10),
 	m10("Balancing", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m1s0, nullptr, &m100),
 		m100("Enable", &Prm::balancingOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m101, nullptr),
 		m101("Cell target", &Prm::balTarget, true, 0, nullptr, nullptr, nullptr, nullptr, &m102, &m100),
@@ -169,7 +209,16 @@ m1("Battery", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr
 	m1s6("Temp & balance", nullptr, true, 6, nullptr, checkBattery, nullptr, nullptr, &m1s7, &m1s5, nullptr, batteryScreen),
 	m1s7("Current & config", nullptr, true, 7, nullptr, checkBattery, nullptr, nullptr, nullptr, &m1s6, nullptr, batteryScreen),
 
-m2("Date&Time", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m3, &m1, &m20),
+mi("Invertor", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, &m1, &mi0),
+	mi0("State", nullptr, true, INV_STATE, nullptr, checkInvertor, nullptr, nullptr, &mi1, nullptr, nullptr, invertorScreen),
+	mi1("Power flow", nullptr, true, INV_POWER, nullptr, checkInvertor, nullptr, nullptr, &mi2, &mi0, nullptr, invertorScreen),
+	mi2("BMS link", nullptr, true, INV_BMS, nullptr, checkInvertor, nullptr, nullptr, &mi3, &mi1, nullptr, invertorScreen),
+	mi3("Battery & limits", nullptr, true, INV_BATTERY, nullptr, checkInvertor, nullptr, nullptr, &mi4, &mi2, nullptr, invertorScreen),
+	mi4("Faults", nullptr, true, INV_FAULTS, nullptr, checkInvertor, nullptr, nullptr, &mi5, &mi3, nullptr, invertorScreen),
+	mi5("Energy today", nullptr, true, INV_ENERGY, nullptr, checkInvertor, nullptr, nullptr, &mi6, &mi4, nullptr, invertorScreen),
+	mi6("Identifiers", nullptr, true, INV_ID, nullptr, checkInvertor, nullptr, nullptr, nullptr, &mi5, nullptr, invertorScreen),
+
+m2("Date&Time", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m3, &mi, &m20),
 	m20("DateTime", &Prm::utcTime, true, 0, nullptr, rtcSelect, rtcUnselect, nullptr, &m21, nullptr, nullptr, clockEditor),
 	m21("Time Zone", &Prm::timezone, true, 0, nullptr, nullptr, nullptr, nullptr, &m22, &m20),
 	m22("DST", &Prm::dstOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m23, &m21),
@@ -205,12 +254,10 @@ m3("LAN", nullptr, true, 0, nullptr, nullptr, netUpdate, nullptr, &m4, &m2, &m30
 
 m4("Bright", &Prm::brightness, true, 0, setBright, nullptr, nullptr, nullptr, &m5, &m3, nullptr),
 
-m5("BeepVol", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m6, &m4, &m50),
-	m50("Welcome/Shutdown", &Prm::bpWelcomeOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m51, nullptr),
+m5("Beep", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m6, &m4, &m50),
+	m50("Startup", &Prm::bpWelcomeOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m51, nullptr),
 	m51("Key", &Prm::bpKeyOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m52, &m50),
-	m52("CcCv", &Prm::bpCcCvOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m53, &m51),
-	m53("ChargerFinish", &Prm::bpChFinOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m54, &m52),
-	m54("Error", &Prm::bpErrOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m53),
+	m52("Alarm", &Prm::bpErrOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m51),
 
 m6("Reboot", &Prm::reboot, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m5, nullptr);
 
