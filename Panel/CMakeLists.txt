@@ -49,6 +49,7 @@ set(PROJECT_EMBED_FILES
 	)
 include(embeddedfiles.cmake)
 
+add_subdirectory(canopen)
 add_subdirectory(config)
 add_subdirectory(dev)
 add_subdirectory(driver)

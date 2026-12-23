@@ -45,7 +45,7 @@
 #include "regulatorConnTSK.h"
 #include "systemTSK.h"
 #include "monitorTSK.h"
-#include "bmzTSK.h"
+#include "canopenTSK.h"
 
 /*!****************************************************************************
  * Memory
@@ -125,9 +125,9 @@ void systemTSK(void *pPrm){
 //	assert(osres == pdTRUE);
 //	P_LOGI(logTag, "Started httpServerTSK");
 
-	osres = xTaskCreate(bmzTSK, "interconnectTSK", TRK_TSK_SZ_STACK, NULL, TRK_TSK_PRIO, NULL);
+	osres = xTaskCreate(canopenTSK, "canopenTSK", CANOPEN_TSK_SZ_STACK, NULL, CANOPEN_TSK_PRIO, NULL);
 	assert(osres == pdTRUE);
-	P_LOGI(logTag, "Started interconnectTSK");
+	P_LOGI(logTag, "Started canopenTSK");
 
 	osres = xTaskCreate(pylontechTSK, "pylontechTSK", TRK_TSK_SZ_STACK, NULL, TRK_TSK_PRIO, NULL);
 	assert(osres == pdTRUE);

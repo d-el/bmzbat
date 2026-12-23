@@ -1,0 +1,3 @@
+[submodule "Panel/lib/CANopenNode"]
+	path = Panel/lib/CANopenNode
+	url = git@github.com:CANopenNode/CANopenNode.git

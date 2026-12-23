@@ -104,8 +104,9 @@ void pylontechTSK(void* pPrm){
 		if(length > 0 && PylonParser::parse(bff, length, request) == PylonParser::Result::OK){
 			uint8_t batnum = (request.address & 0xF0) >> 4;
 			P_LOGD(logTag, "version %02X, bat number %u", request.version, batnum);
-			auto bat = Battery::get_battery(batnum);
-			if(bat){
+			// Address is bound to the node id, so the other batteries keep their addresses if one is offline
+			auto bat = Battery::get_by_node(Battery::NODE_ID_FIRST + batnum);
+			if(bat && bat->is_online()){
 				PylonParser::DataBff databff = { bff, 0 };
 				switch(request.cid2){
 					case 0x61:{
@@ -127,7 +128,7 @@ void pylontechTSK(void* pPrm){
 
 					case 0x63:{
 						P_LOGD(logTag, "case 0x63, addr %u", request.address);
-						if(PylonParser::build63Response(databff, request.version, request.address, 56000, 48000, bat->spec_current, bat->spec_current)){
+						if(PylonParser::build63Response(databff, request.version, request.address, 54400, 48000, bat->rated_current, bat->rated_current)){
 							serial_send(databff.data, databff.len);
 						}
 						break;

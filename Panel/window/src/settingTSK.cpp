@@ -315,9 +315,7 @@ m5,
 	m52,
 	m53,
 	m54,
-m6,
-	m60,
-	m61;
+m6;
 
 const MenuItem
 m1("Regulator", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr, &m11),
@@ -424,9 +422,7 @@ m5("BeepVol", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m6, &m4, &m
 	m53("ChargerFinish", &Prm::bpChFinOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, &m54, &m52),
 	m54("Error", &Prm::bpErrOnOff, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m53),
 
-m6("Tracking", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m5, &m60),
-		m60("Mode", &Prm::trackingMode, true, 0, nullptr, nullptr, nullptr, nullptr, &m61, nullptr),
-		m61("Port", &Prm::trackingPort, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m60);
+m6("Reboot", &Prm::reboot, true, 0, nullptr, nullptr, nullptr, nullptr, nullptr, &m5, nullptr);
 
 /*!****************************************************************************
  * @brief    Setting system task
