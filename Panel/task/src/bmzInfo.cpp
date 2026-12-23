@@ -87,7 +87,6 @@ static const item_t items[] = {
 	{ 0x400A, 0x01, U16, BatteryInfo::VAL_BAL_START },
 	{ 0x400A, 0x02, U16, BatteryInfo::VAL_BAL_DELTA },
 	{ 0x400C, 0x04, U16, BatteryInfo::VAL_BAL_CELL_MIN },
-	{ 0x4002, 0x03, U16, BatteryInfo::VAL_BAL_EXT_MIN },
 	{ 0x4004, 0x01, S8, BatteryInfo::VAL_OTP_L1 },
 	{ 0x4004, 0x05, S8, BatteryInfo::VAL_OTP_L2 },
 	{ 0x4005, 0x01, S8, BatteryInfo::VAL_UTP_L1 },

@@ -76,7 +76,8 @@ public:
 
 	using value_t = union{
 		struct{
-			uint16_t value: 15;
+			uint16_t value: 14; // mV
+			uint16_t invalid: 1; // Measurement is not valid
 			uint16_t balance: 1;
 		}bit;
 		uint16_t all;
@@ -86,7 +87,7 @@ public:
 	int8_t id = ID_OFFLINE; // Node id, ID_OFFLINE if there are no frames from the battery
 	uint32_t last_rx = 0; // Time of the last received frame, OS ticks
 	uint8_t main_switch = 0;
-	uint16_t status = 0; // Temperature sensor status bitmask
+	uint16_t status = 0; // Bitmask of the cells with the lowest and the highest voltage
 	std::array<value_t, 16> values;
 	uint16_t vmax = 0;
 	uint8_t imax = 0;

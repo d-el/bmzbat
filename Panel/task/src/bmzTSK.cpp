@@ -127,10 +127,14 @@ void Battery::handle_voltage(uint8_t number, uint32_t can_id, uint8_t len, uint8
 		for(int i = 0; i < 16; i++){
 			values[i].all = (uint16_t)vtpdo[i / 4][(i % 4) * 2] | ((uint16_t)vtpdo[i / 4][(i % 4) * 2 + 1] << 8);
 		}
-		auto max_it = std::ranges::max_element(values, {}, [](const value_t& v) { return v.bit.value; });
+		if(std::ranges::all_of(values, [](const value_t& v) { return v.bit.invalid; })){
+			return;
+		}
+		// Invalid cells must not be selected
+		auto max_it = std::ranges::max_element(values, {}, [](const value_t& v) { return v.bit.invalid ? 0 : v.bit.value; });
 		vmax = max_it->bit.value;
 		imax = std::ranges::distance(values.begin(), max_it);
-		auto min_it = std::ranges::min_element(values, {}, [](const value_t& v) { return v.bit.value; });
+		auto min_it = std::ranges::min_element(values, {}, [](const value_t& v) { return v.bit.invalid ? UINT16_MAX : v.bit.value; });
 		vmin = min_it->bit.value;
 		imin = std::ranges::distance(values.begin(), min_it);
 		vdelta = vmax - vmin;

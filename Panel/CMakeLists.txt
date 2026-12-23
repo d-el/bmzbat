@@ -18,7 +18,7 @@ add_compile_options(
 	)
 
 add_compile_options(
-	-g3 -O0
+	-g3 -O2
 	-fno-exceptions
 	-fmessage-length=0
 	-ffunction-sections

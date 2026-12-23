@@ -80,7 +80,7 @@ enum {
 	VAR_NUMBER
 };
 
-void batInfo(Disp& disp, uint8_t page){
+void batInfo(Disp& disp, uint8_t page, bool singlePage){
 	TickType_t xLastWakeTime = xTaskGetTickCount();
 	uint8_t varParam = page;
 	char str[64];
@@ -104,7 +104,7 @@ void batInfo(Disp& disp, uint8_t page){
 			if(keyState(kOnOff)){
 			}
 			//if(!stateenable){
-				if(keyState(kNext)){
+				if(keyState(kNext) && !singlePage){
 					varParam++;
 					if(varParam > 7){
 						varParam = 0;
@@ -198,7 +198,7 @@ void batInfo(Disp& disp, uint8_t page){
 			snprintf(str, sizeof(str), "0x%04X", bat->bal);
 			outItemString(disp, 0, 60, "Balance", str);
 			snprintf(str, sizeof(str), "0x%04X", bat->status);
-			outItemString(disp, 0, 72, "T min/max", str);
+			outItemString(disp, 0, 72, "C min/max", str);
 			snprintf(str, sizeof(str), "0x%02X", bat->sys_err);
 			outItemString(disp, 0, 84, "Sys err", str);
 			snprintf(str, sizeof(str), "0x%02X 0x%02X", bat->aux_status[0], bat->aux_status[1]);
@@ -251,7 +251,6 @@ void batInfo(Disp& disp, uint8_t page){
 			printValue(60, "Bal start", BatteryInfo::VAL_BAL_START, 0, "mV");
 			printValue(72, "Bal delta", BatteryInfo::VAL_BAL_DELTA, 0, "mV");
 			printValue(84, "Bal cell min", BatteryInfo::VAL_BAL_CELL_MIN, 0, "mV");
-			printValue(96, "Bal ext min", BatteryInfo::VAL_BAL_EXT_MIN, 0, "mV");
 		}
 		if(varParam == 7){
 			printValue(12, "Curr limit 1", BatteryInfo::VAL_CURRENT_LIMIT1, 0, "");
@@ -376,7 +375,7 @@ void baseTSK(void *pPrm){
 //						}
 					}else if(keyState(kMode)){
 						if(Prm::basepreset.val == VAR_BAT && Battery::get_cells_number() > 0){
-							batInfo(disp, 0);
+							batInfo(disp, 0, false);
 						}else if(Prm::basepreset.val == VAR_INV){
 							invertorInfo(disp);
 						}

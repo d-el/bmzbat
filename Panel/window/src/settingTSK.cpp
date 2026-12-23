@@ -16,7 +16,6 @@
 #include <hal/enco.h>
 #include <hal/ledpwm.h>
 #include <hal/rtc.h>
-#include <regulatorConnTSK.h>
 #include <systemTSK.h>
 #include "settingTSK.h"
 #include "menuSystem.h"
@@ -60,31 +59,6 @@ ItemState setRtcTrim(const MenuItem* m){
 }
 
 /*!****************************************************************************
- * @brief    Calibrate date select callback
- */
-ItemState calibrDateSelect(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    Calibrate date unselect callback
- */
-ItemState calibrDateUnselect(const MenuItem* m){
-	(void)m;
-
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    Calibrate date unselect callback
- */
-ItemState setAcquisition(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
  * @brief    RTC select callback
  */
 ItemState rtcSelect(const MenuItem* m){
@@ -101,128 +75,11 @@ ItemState rtcUnselect(const MenuItem* m){
 }
 
 /*!****************************************************************************
- * @brief    setup regulator
- */
-ItemState PrepareU(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    setup regulator
- */
-ItemState PrepareMicroI(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    setup regulator
- */
-ItemState PrepareI(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    setup regulator
- */
-ItemState PrepareWireResistance(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief    setup regulator
- */
-ItemState prepareInfo(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState updateReg(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState saveSettings(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState updateSaveSettings(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState savePointU(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState savePointMicroI(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState setCrange(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState savePointI(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState setWireresistanse(const MenuItem* m){
-	(void)m;
-	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
  * @brief    NET pfUnselect
  */
 ItemState netUpdate(const MenuItem* m){
 	(void)m;
 	return ItemState { true, "" };
-}
-
-/*!****************************************************************************
- * @brief
- */
-ItemState calibrExit(const MenuItem* m){
-	(void)m;
-	bool regstate = reg_enableSet(false);
-	if(regstate){
-		return ItemState { true, "" };
-	}else{
-		return ItemState { false, "error connect"};
-	}
 }
 
 /*!****************************************************************************
@@ -234,10 +91,10 @@ ItemState checkBattery(const MenuItem* m){
 }
 
 /*!****************************************************************************
- * @brief    Battery screen, arg is the number of the first page
+ * @brief    Battery screen, arg is the number of the page
  */
 ItemState batteryScreen(const MenuItem* history[], uint8_t historyIndex){
-	batInfo(*settingDisp, history[historyIndex - 1]->arg);
+	batInfo(*settingDisp, history[historyIndex - 1]->arg, true);
 	return ItemState { true, "" };
 }
 
@@ -255,58 +112,6 @@ m1,
 	m1s5,
 	m1s6,
 	m1s7,
-	m11,
-	m12,
-		m120,
-		m121,
-		m122,
-	m13,
-		m130,
-		m131,
-		m132,
-		m133,
-			m1330,
-			m1331,
-			m1332,
-			m1333,
-			m1334,
-	m14,
-		m140,
-		m141,
-		m142,
-			m1430,
-			m1431,
-			m1432,
-			m1433,
-			m1434,
-			m1435,
-	m15,
-		m150,
-		m151,
-		m152,
-		m153,
-			m1530,
-			m1531,
-			m1532,
-			m1533,
-			m1534,
-	m16,
-		m160,
-		m161,
-		m162,
-		m163,
-		m164,
-		m165,
-		m166,
-		m167,
-		m168,
-	m17,
-		m170,
-		m171,
-		m172,
-		m173,
-	m18,
-	m19,
 
 m2,
 	m20,
@@ -362,66 +167,7 @@ m1("Battery", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m2, nullptr
 	m1s4("Identifiers", nullptr, true, 4, nullptr, checkBattery, nullptr, nullptr, &m1s5, &m1s3, nullptr, batteryScreen),
 	m1s5("Voltage limits", nullptr, true, 5, nullptr, checkBattery, nullptr, nullptr, &m1s6, &m1s4, nullptr, batteryScreen),
 	m1s6("Temp & balance", nullptr, true, 6, nullptr, checkBattery, nullptr, nullptr, &m1s7, &m1s5, nullptr, batteryScreen),
-	m1s7("Current & config", nullptr, true, 7, nullptr, checkBattery, nullptr, nullptr, &m11, &m1s6, nullptr, batteryScreen),
-	m11("cRange", &Prm::crange_set, true, 0, setCrange, nullptr, nullptr, updateReg, &m12, &m1s7),
-	m12("Wire", nullptr, false, 0, nullptr, PrepareWireResistance, calibrExit, nullptr, &m13, &m11, &m120),
-		m120("Compensation", &Prm::wirecompensateOnOff, true, 0, setWireresistanse, nullptr, nullptr, updateReg, &m121, nullptr),
-		m121("Wire", &Prm::wireResistance, true, 0, setWireresistanse, nullptr, nullptr, updateReg, &m122, &m120),
-		m122("Res", &Prm::resistance, false, 0, nullptr, nullptr, nullptr, updateReg, nullptr, &m121),
-
-	m13("Vmeter", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m14, &m12, &m130),
-		m130("Point0", nullptr, true, 0, nullptr, PrepareU, calibrExit, nullptr, &m131, nullptr, &m1330),
-		m131("Point1", nullptr, true, 1, nullptr, PrepareU, calibrExit, nullptr, &m132, &m130, &m1330),
-		m132("Point2", nullptr, true, 2, nullptr, PrepareU, calibrExit, nullptr, &m133, &m131, &m1330),
-		m133("Point3", nullptr, true, 3, nullptr, PrepareU, calibrExit, nullptr, nullptr, &m132, &m1330),
-			m1330("Ureal", &Prm::Ureal, true, 0, savePointU, nullptr, nullptr, updateReg, &m1331, nullptr),
-			m1331("DacU", &Prm::Udac, true, 0, savePointU, nullptr, nullptr, updateReg, &m1332, &m1330),
-			m1332("AdcU", &Prm::Uadc, false, 0, savePointU, nullptr, nullptr, updateReg, &m1333, &m1331),
-			m1333("AdcI", &Prm::Iadc, false, 0, savePointU, nullptr, nullptr, updateReg, &m1334, &m1332),
-			m1334("Umeas", &Prm::Umeas, false, 0, savePointU, nullptr, nullptr, updateReg, nullptr, &m1333),
-
-	m14("MicroAmeter", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m15, &m13, &m140),
-		m140("Point1", nullptr, true, 0, nullptr, PrepareMicroI, calibrExit, nullptr, &m141, nullptr, &m1430),
-		m141("Point2", nullptr, true, 1, nullptr, PrepareMicroI, calibrExit, nullptr, &m142, &m140, &m1430),
-		m142("Point3", nullptr, true, 2, nullptr, PrepareMicroI, calibrExit, nullptr, nullptr, &m141, &m1430),
-			m1430("Ireal", &Prm::Ireal, true, 0, savePointMicroI, nullptr, nullptr, updateReg, &m1431, nullptr),
-			m1431("DacU", &Prm::Udac, true, 0, savePointMicroI, nullptr, nullptr, updateReg, &m1432, &m1430),
-			m1432("AdcU", &Prm::Uadc, false, 0, nullptr, nullptr, nullptr, updateReg, &m1433, &m1431),
-			m1433("AdcI", &Prm::Iadc, false, 0, nullptr, nullptr, nullptr, updateReg, &m1434, &m1432),
-			m1434("Imeas", &Prm::Imeas, false, 0, nullptr, nullptr, nullptr, updateReg, &m1435, &m1433),
-			m1435("cRange", &Prm::crange_set, true, 0, setCrange, nullptr, nullptr, updateReg, nullptr, &m1434),
-
-	m15("Ameter", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m16, &m14, &m150),
-		m150("Point0", nullptr, true, 0, nullptr, PrepareI, calibrExit, nullptr, &m151, nullptr, &m1530),
-		m151("Point1", nullptr, true, 1, nullptr, PrepareI, calibrExit, nullptr, &m152, &m150, &m1530),
-		m152("Point2", nullptr, true, 2, nullptr, PrepareI, calibrExit, nullptr, &m153, &m151, &m1530),
-		m153("Point3", nullptr, true, 3, nullptr, PrepareI, calibrExit, nullptr, nullptr, &m152, &m1530),
-			m1530("Ireal", &Prm::Ireal, true, 0, savePointI, nullptr, nullptr, updateReg, &m1531, nullptr),
-			m1531("DacI", &Prm::Idac, true, 0, savePointI, nullptr, nullptr, updateReg, &m1532, &m1530),
-			m1532("AdcU", &Prm::Uadc, false, 0, savePointI, nullptr, nullptr, updateReg, &m1533, &m1531),
-			m1533("AdcI", &Prm::Iadc, false, 0, savePointI, nullptr, nullptr, updateReg, &m1534, &m1532),
-			m1534("Imeas", &Prm::Imeas, false, 0, savePointI, nullptr, nullptr, updateReg, nullptr, &m1533),
-
-	m16("Info", nullptr, false, 0, nullptr, prepareInfo, nullptr, nullptr, &m17, &m15, &m160),
-		m160("Serial", &Prm::reg_serial, false, 0, nullptr, nullptr, nullptr, updateReg, &m161, nullptr),
-		m161("V1", &Prm::input_v1, false, 0, nullptr, nullptr, nullptr, updateReg, &m162, &m160),
-		m162("V2", &Prm::input_v2, false, 0, nullptr, nullptr, nullptr, updateReg, &m163, &m161),
-		m163("V3", &Prm::input_v3, false, 0, nullptr, nullptr, nullptr, updateReg, &m164, &m162),
-		m164("V4", &Prm::input_v4, false, 0, nullptr, nullptr, nullptr, updateReg, &m165, &m163),
-		m165("VG", &Prm::input_vg, false, 0, nullptr, nullptr, nullptr, updateReg, &m166, &m164),
-		m166("Ths", &Prm::temp_heatsink, false, 0, nullptr, nullptr, nullptr, updateReg, &m167, &m165),
-		m167("Tsh", &Prm::temp_shunt, false, 0, nullptr, nullptr, nullptr, updateReg, &m168, &m166),
-		m168("Tref", &Prm::temp_ref, false, 0, nullptr, nullptr, nullptr, updateReg, nullptr, &m167),
-
-	m17("CalibrationTime", &Prm::utcTime, false, 0, nullptr, calibrDateSelect, calibrDateUnselect, nullptr, &m18, &m16, nullptr, clockEditor),
-
-	m18("Acquisition", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m19, &m17, &m170),
-		m170("vIntegration", &Prm::vintegration, true, 0, setAcquisition, nullptr, nullptr, nullptr, &m171, nullptr),
-		m171("vFilter", &Prm::vfilter, true, 0, setAcquisition, nullptr, nullptr, nullptr, &m172, &m170),
-		m172("iIntegration", &Prm::iintegration, true, 0, setAcquisition, nullptr, nullptr, nullptr, &m173, &m171),
-		m173("iFilter", &Prm::ifilter, true, 0, setAcquisition, nullptr, nullptr, nullptr, nullptr, &m172),
-
-	m19("Save", &Prm::reg_save_settings, true, 0, saveSettings, nullptr, nullptr, updateSaveSettings, nullptr, &m18, nullptr),
+	m1s7("Current & config", nullptr, true, 7, nullptr, checkBattery, nullptr, nullptr, nullptr, &m1s6, nullptr, batteryScreen),
 
 m2("Date&Time", nullptr, true, 0, nullptr, nullptr, nullptr, nullptr, &m3, &m1, &m20),
 	m20("DateTime", &Prm::utcTime, true, 0, nullptr, rtcSelect, rtcUnselect, nullptr, &m21, nullptr, nullptr, clockEditor),

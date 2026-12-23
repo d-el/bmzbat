@@ -20,8 +20,9 @@
  */
 void baseTSK(void *pPrm);
 
-// Battery screens. Returns on key Mode, or if there are no batteries
-void batInfo(Disp& disp, uint8_t page);
+// Battery screens. Returns on key Mode, or if there are no batteries.
+// singlePage - show only this page, otherwise key Next switches the pages
+void batInfo(Disp& disp, uint8_t page, bool singlePage);
 
 #endif //BASE_H
 /******************************** END OF FILE ********************************/

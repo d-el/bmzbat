@@ -44,7 +44,6 @@ struct BatteryInfo{
 		VAL_BAL_START,
 		VAL_BAL_DELTA,
 		VAL_BAL_CELL_MIN,
-		VAL_BAL_EXT_MIN,
 		VAL_OTP_L1, // °C
 		VAL_OTP_L2,
 		VAL_UTP_L1,
