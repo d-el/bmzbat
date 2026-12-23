@@ -35,6 +35,12 @@ from bmz_core import (
 )
 
 
+# Command keys of 0x084, constants of BMS firmware, they are not available by SDO
+BAL_KEY_START = 2
+BAL_KEY_STOP = 1
+BAL_TARGET_MIN_MV = 3400
+
+
 def run_external_balancing(
     sdo,
     node_id: int,
@@ -43,33 +49,26 @@ def run_external_balancing(
     duration_sec: int = 0,
     stop: bool = False,
 ):
-    min_mv = sdo_read_u16(sdo, 0x4002, 0x03)
-    cmd_start_1 = sdo_read_u16(sdo, 0x4002, 0x06)
-    cmd_start_2 = sdo_read_u16(sdo, 0x4002, 0x07)
-    cmd_stop_1 = sdo_read_u16(sdo, 0x4002, 0x05)
-    cmd_stop_2 = sdo_read_u16(sdo, 0x4002, 0x08)
-
-    print(
-        f"Profile keys -> MinBal(0x4002:03)={min_mv} mV | "
-        f"StartCmd(0x4002:06/07)={cmd_start_1}/{cmd_start_2} | "
-        f"StopCmd(0x4002:05/08)={cmd_stop_1}/{cmd_stop_2}"
-    )
-
+    stop_frame = struct.pack("<BBHHBB", node_id & 0x1F, BAL_KEY_STOP, 0, 0, 0, 0)
     if stop:
-        cmd = (cmd_stop_1 if cmd_stop_1 is not None else 0) & 0x0F
-        frame = struct.pack("<BBHHBB", node_id & 0x1F, cmd, 0, 0, 0, 0)
-        print(f"[TX STOP 0x084] {frame.hex(' ').upper()}")
-        sdo.network.send_message(0x084, frame)
+        print(f"[TX STOP 0x084] {stop_frame.hex(' ').upper()}")
+        sdo.network.send_message(0x084, stop_frame)
         return
 
-    if cmd_start_1 is None and cmd_start_2 is None:
-        raise RuntimeError("Failed to read balancing command key from 0x4002:06 / 0x4002:07")
+    # BMS requires the target to be greater than this limit, otherwise the command is ignored
+    cell_min_mv = sdo_read_u16(sdo, 0x400C, 0x04)
+    print(f"Balancing minimum cell limit (0x400C:04) = {cell_min_mv} mV")
+    if target_mv < BAL_TARGET_MIN_MV or (cell_min_mv is not None and target_mv <= cell_min_mv):
+        print(
+            f"WARNING: target {target_mv} mV may be ignored by BMS, it must be >= {BAL_TARGET_MIN_MV} mV "
+            f"and > {cell_min_mv} mV"
+        )
 
-    if min_mv is not None and target_mv < min_mv:
-        print(f"WARNING: target {target_mv} mV < profile minimum {min_mv} mV (BMS will fallback to default threshold)")
+    frame = struct.pack("<BBHHBB", node_id & 0x1F, BAL_KEY_START, target_mv, mask & 0xFFFF, 0, 0)
 
-    cmd = (cmd_start_1 if cmd_start_1 is not None else cmd_start_2) & 0x0F
-    frame = struct.pack("<BBHHBB", node_id & 0x1F, cmd, target_mv, mask & 0xFFFF, 0, 0)
+    # A new target is ignored while balancing is running, so stop it first
+    sdo.network.send_message(0x084, stop_frame)
+    time.sleep(0.5)
 
     end_time = time.monotonic() + duration_sec
     try:
@@ -92,6 +91,11 @@ def run_external_balancing(
             time.sleep(2.0)
     except KeyboardInterrupt:
         print("\nBalancing loop interrupted by user.")
+    finally:
+        # BMS continues to balance for up to 2 hours without the host
+        if duration_sec > 0:
+            print(f"[TX STOP 0x084] {stop_frame.hex(' ').upper()}")
+            sdo.network.send_message(0x084, stop_frame)
 
 
 def generate_full_report(sdo, use_color: bool = True) -> str:
@@ -262,7 +266,7 @@ def main():
     parser.add_argument("--service-mode", action="store_true", help="Send magic key 0xFAEFFEAF on CAN 0x700+NodeID")
     parser.add_argument("--bal-target", type=int, help="Start external balancing down to target mV via CAN 0x084")
     parser.add_argument("--bal-mask", type=lambda x: int(x, 0), default=0xFFFF, help="16-bit cell mask (default: 0xFFFF)")
-    parser.add_argument("--bal-duration", type=int, default=0, help="Keep sending 0x084 for N seconds (0 = single frame)")
+    parser.add_argument("--bal-duration", type=int, default=0, help="Balance for N seconds, then stop (0 = send start and exit, BMS balances up to 2 hours)")
     parser.add_argument("--bal-stop", action="store_true", help="Stop external balancing via CAN 0x084")
     args = parser.parse_args()
 
