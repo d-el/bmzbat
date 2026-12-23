@@ -118,10 +118,10 @@ bool PylonParser::build62Response(DataBff& databff, uint8_t ver, uint8_t adr, ui
 /*!****************************************************************************
  * @brief
  */
-bool PylonParser::build63Response(DataBff& databff, uint8_t ver, uint8_t adr, uint16_t maxChargeV/*X_XXX*/, uint16_t minDischargeV/*X_XXX*/, uint16_t maxChargeI/*X_X*/, uint16_t maxDischargeI/*X_X*/){
+bool PylonParser::build63Response(DataBff& databff, uint8_t ver, uint8_t adr, uint16_t maxChargeV/*X_XXX*/, uint16_t minDischargeV/*X_XXX*/, uint16_t maxChargeI/*X_X*/, uint16_t maxDischargeI/*X_X*/, bool chargeEnable, bool dischargeEnable){
 	buildHeader(databff, ver, adr, 0x46, 0x00);
 	// handle_get_charge_discharge_info
-	uint8_t status = 0xC0;// Charge + Discharge enabled
+	uint8_t status = (chargeEnable ? 1 << 7 : 0) | (dischargeEnable ? 1 << 6 : 0);
 	putu16(databff, maxChargeV);
 	putu16(databff, minDischargeV);
 	putu16(databff, maxChargeI);

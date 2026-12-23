@@ -268,6 +268,10 @@ void can_rxIrqHandler(can_type *canx, uint8_t fifoNumber){
 			can_id = (rir >> 21) & 0x7FF;
 		}
 
+		canx->rxDataLength = can1->pCan->sFIFOMailBox[0].RDTR & CAN_RDT0R_DLC;
+		canx->rxRtr = (rir & CAN_RI0R_RTR) != 0;
+		canx->rxExtendetIdentifier = (rir & CAN_RI0R_IDE) != 0;
+
 		*rfr |= CAN_RF0R_RFOM0; // Release FIFO output mailbox
 		canx->rxCnt++;
 		if(canx->rxHoock){

@@ -139,8 +139,9 @@ class battery:
         if self.b7_680:
             items.append(f"SYS_ERR:0x{self.b7_680:02X}")
         if self.status10x:
-            t_idx = [f"T{p}" for p in self.get_set_bit_positions(self.status10x)]
-            items.append("T_MM:[" + ",".join(t_idx) + "]")
+            # Cells with the lowest and the highest voltage
+            c_idx = [f"C{p}" for p in self.get_set_bit_positions(self.status10x)]
+            items.append("C_MM:[" + ",".join(c_idx) + "]")
         if self.bal:
             items.append(f"BAL:{self.get_set_bit_positions(self.bal)}")
         return " ".join(items) if items else "NORMAL"
@@ -175,7 +176,7 @@ class battery:
                 + struct.unpack("<4H", self.vtpdo[TPDO_cells_voltage_811])
                 + struct.unpack("<4H", self.vtpdo[TPDO_cells_voltage_1215])
             )
-            self.values = tuple(v & 0x7FFF for v in self.values)
+            self.values = tuple(v & 0x3FFF for v in self.values)
             self.vmax = max(self.values)
             self.imax = self.values.index(self.vmax) + 1
             self.vmin = min(self.values)

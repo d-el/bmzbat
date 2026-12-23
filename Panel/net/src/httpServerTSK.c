@@ -24,6 +24,7 @@
 #endif
 
 #define PAGEDATALEN		1024
+#define HTTP_RECV_TIMEOUT	500		// [ms] Browsers open spare connections without requests, they delay the others
 #define LOG_LOCAL_LEVEL	P_LOG_WARN
 
 /*!****************************************************************************
@@ -41,7 +42,7 @@ static const char http_headerEnd[]			= "\r\n";
 static const char *http_contentType[urlDataTypeNumber] = {
 	[urlDataType_html]	= "Content-type: text/html\r\n",
 	[urlDataType_css]	= "Content-type: text/css\r\n",
-	[urlDataType_bin]	= "Content-type: text/plain\r\n",
+	[urlDataType_bin]	= "Content-type: application/octet-stream\r\nCache-Control: no-store\r\n",
 	[urlDataType_js]	= "Content-type: application/x-javascript\r\n",
 	[urlDataType_ico]	= "Content-type: image/vnd.microsoft.icon\r\n"
 };
@@ -93,7 +94,7 @@ void http_server_serve(struct netconn *conn){
 				strcat(data, http_contentType[urlData.type]);
 				strcat(data, http_headerEnd);
 				uint32_t size = strlen(data);
-				netconn_write(conn, data, size, NETCONN_NOCOPY);
+				netconn_write(conn, data, size, NETCONN_COPY);
 				P_LOGD(logTag, "Netconn_write (%"PRIu32")", size);
 
 				if(urlData.size != 0){
@@ -101,7 +102,8 @@ void http_server_serve(struct netconn *conn){
 				}else{
 					size = strlen(urlData.payload);
 				}
-				netconn_write(conn, urlData.payload, size, NETCONN_NOCOPY);
+				// Data of a handler can be changed by the next request before it is sent
+				netconn_write(conn, urlData.payload, size, urlres->handler ? NETCONN_COPY : NETCONN_NOCOPY);
 				P_LOGD(logTag, "Netconn_write (%"PRIu32")", size);
 			}else{
 				P_LOGE(logTag, "http_404");
@@ -111,7 +113,7 @@ void http_server_serve(struct netconn *conn){
 				strcat(data, http_contentType[httpResource[getUrlNumber - 1].data.type]);
 				strcat(data, http_headerEnd);
 				uint32_t size = strlen(data);
-				netconn_write(conn, data, size, NETCONN_NOCOPY);
+				netconn_write(conn, data, size, NETCONN_COPY);
 				P_LOGD(logTag, "Netconn_write (%"PRIu32")", size);
 
 				if(httpResource[getUrlNumber - 1].data.size != 0){
@@ -169,12 +171,12 @@ void httpServerTSK(void *pPrm){
 		P_LOGD(logTag, "Accept any icoming connection");
 		struct netconn *newconn;
 		err = netconn_accept(conn, &newconn);
-		netconn_set_recvtimeout(newconn, 3000);
 
 		if(err != ERR_OK){
 			P_LOGW(logTag, "Error %i", err);
 		}
 		else{
+			netconn_set_recvtimeout(newconn, HTTP_RECV_TIMEOUT);
 			httpServer.numberRequest++;
 			P_LOGD(logTag, "Connection %"PRIu32", Remote IP address: %s", httpServer.numberRequest, ipaddr_ntoa(&newconn->pcb.ip->remote_ip));
 			http_server_serve(newconn);

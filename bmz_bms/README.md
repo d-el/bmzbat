@@ -19,6 +19,7 @@ Key features:
   * `sdo.py` — BMZ SDO client (`RX=0x480+id`, `TX=0x4C0+id`), BMS wakeup polling, service mode unlock, cell voltage reader, log clearing, and MCU reboot helpers.
   * `formatting.py` — Terminal cell grid formatters, bitmask decoders, and ANSI escape strippers.
   * `__init__.py` — Public API re-exports.
+* **`.gitignore`** — Excludes generated diagnostic reports (`bmz_report*.txt`), logs, Python cache, virtual environments, and editor files from version control.
 
 ---
 
@@ -45,7 +46,7 @@ Reads all diagnostic sections (device passport `0x1001..0x1010`, 16S cell voltag
 ```bash
 python3 bmz_diag.py --channel can0 --node-id 1
 ```
-* Prints a color-coded report to the terminal and automatically saves a clean, ANSI-free copy to **`bmz_report.txt`**.
+* Prints a color-coded report to the terminal and automatically saves a clean, ANSI-free copy to **`bmz_report.txt`** (ignored by Git via `.gitignore`).
 
 ### `bmz_diag.py` CLI Arguments
 
@@ -59,7 +60,7 @@ python3 bmz_diag.py --channel can0 --node-id 1
 | `--reboot` | `False` | Save counters to Flash and safely reboot the MCU (`0x3025:03`). |
 | `--bal-target <mV>` | — | Start external balancing down to target voltage (in mV) via CAN `0x084`. |
 | `--bal-mask <hex/int>` | `0xFFFF` | 16-bit cell mask to balance (e.g., `0x00FF` for cells 1–8). |
-| `--bal-duration <sec>` | `0` | Keep sending `0x084` frames for N seconds (`0` = send a single frame). |
+| `--bal-duration <sec>` | `0` | Balance for N seconds, then stop (`0` = send the start command and exit, the BMS balances for up to 2 hours). |
 | `--bal-stop` | `False` | Stop external balancing via CAN `0x084`. |
 
 ### Maintenance & Balancing Examples
@@ -117,14 +118,15 @@ BMZ firmware uses custom COB-ID offsets rather than standard CiA 301 defaults:
 | **External Balancing** | `0x084` | External balancing start/stop command frame |
 | **TPDO Status / Prot** | `0x0C0 + id` | 32-bit protection flags, AFE diagnostics, and FET states |
 | **TPDO Switch & Bal** | `0x100 + id` | Main switch state (`SW`) and 16-bit balancing mask |
-| **TPDO Min/Max Status** | `0x140 + id` | Temperature sensor status and min/max indicators |
+| **TPDO Cell Min/Max** | `0x140 + id` | Lowest and highest cell voltage and the numbers of these cells |
+| **TPDO Temp Min/Max** | `0x180 + id` | Lowest and highest temperature and the numbers of these sensors |
 | **TPDO Current & SOC** | `0x1C0 + id` | Pack current (0.01 A), shunt error flag, and `SOC %` |
 | **TPDO Cells 1..4** | `0x200 + id` | Cell 1–4 voltages (mV) |
 | **TPDO Cells 5..8** | `0x240 + id` | Cell 5–8 voltages (mV) |
 | **TPDO Cells 9..12** | `0x280 + id` | Cell 9–12 voltages (mV) |
 | **TPDO Cells 13..16** | `0x2C0 + id` | Cell 13–16 voltages (mV) |
 | **TPDO Temperatures** | `0x300 + id` | 6 temperature sensor readings (°C) |
-| **TPDO Specs** | `0x380 + id` | Rated specification current |
+| **TPDO Specs** | `0x380 + id` | Current limits (0.1 A) |
 | **TPDO Pack V & SOH** | `0x3C0 + id` | Total pack voltage (mV) and `SOH %` |
 | **SDO Request (RX)** | `0x480 + id` | SDO request from host to BMS |
 | **SDO Response (TX)** | `0x4C0 + id` | SDO response from BMS to host |

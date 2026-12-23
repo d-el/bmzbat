@@ -76,7 +76,7 @@ void monitorTSK(void *pPrm){
 	};
 
 	TickType_t xLastWakeTime = xTaskGetTickCount();
-	uint8_t maxTask = 10;
+	uint8_t maxTask = 12;
 	uint32_t taskTimePrev[maxTask];
 	memset(taskTimePrev, 0, sizeof(taskTimePrev));
 
@@ -147,6 +147,19 @@ void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName){
 void vApplicationMallocFailedHook(void){
 	P_LOGE(logTag, "Malloc Failed");
 	while(1);
+}
+
+/* The same as vApplicationGetIdleTaskMemory(), for the task of the software timers */
+void vApplicationGetTimerTaskMemory( StaticTask_t **ppxTimerTaskTCBBuffer,
+									StackType_t **ppxTimerTaskStackBuffer,
+									uint32_t *pulTimerTaskStackSize )
+{
+static StaticTask_t xTimerTaskTCB;
+static StackType_t uxTimerTaskStack[ configTIMER_TASK_STACK_DEPTH ];
+
+	*ppxTimerTaskTCBBuffer = &xTimerTaskTCB;
+	*ppxTimerTaskStackBuffer = uxTimerTaskStack;
+	*pulTimerTaskStackSize = configTIMER_TASK_STACK_DEPTH;
 }
 
 /* configSUPPORT_STATIC_ALLOCATION is set to 1, so the application must provide an

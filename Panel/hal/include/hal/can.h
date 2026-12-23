@@ -95,6 +95,10 @@ typedef struct canStruct{
 	canXState_type			xState		:8;
 	uint16_t				txCnt;
 	uint16_t				rxCnt;
+	// Header of the received frame, valid only inside rxHoock
+	uint8_t					rxDataLength;
+	bool					rxRtr;
+	bool					rxExtendetIdentifier;
 }can_type;
 
 typedef void (*canCallback_type)(can_type *canx);

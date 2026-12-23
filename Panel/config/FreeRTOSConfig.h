@@ -62,7 +62,7 @@
 #define configMAX_CO_ROUTINE_PRIORITIES         ( 1 )
 
 /* Software timer related definitions. */
-#define configUSE_TIMERS                        ( 0 )
+#define configUSE_TIMERS                        ( 1 )
 #define configTIMER_TASK_PRIORITY               ( 3 )
 #define configTIMER_QUEUE_LENGTH                ( 10 )
 #define configTIMER_TASK_STACK_DEPTH            ( configMINIMAL_STACK_SIZE )
@@ -124,6 +124,7 @@ unsigned long vGetTimerForRunTimeStats(void);
 #define NETIF_TSK_PRIO			6
 #define TCPIP_TSK_PRIO			5
 #define TCPMODBUS_TSK_PRIO		4
+#define CANOPEN_TSK_PRIO		4
 #define HTTP_TSK_PRIO			3
 #define TRK_TSK_PRIO			3
 #define OSMONITOR_TSK_PRIO		2
@@ -140,6 +141,7 @@ unsigned long vGetTimerForRunTimeStats(void);
 #define TCPMODBUS_TSK_SZ_STACK	512
 #define HTTP_TSK_SZ_STACK		512
 #define TRK_TSK_SZ_STACK		512
+#define CANOPEN_TSK_SZ_STACK	512
 #define STARTUP_TSK_SZ_STACK	512
 #define BASE_TSK_SZ_STACK		512
 #define CHARG_TSK_SZ_STACK		512

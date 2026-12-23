@@ -35,6 +35,7 @@ namespace Menu {
 #define MENU_ITEM_CHAR_W	8
 #define MENU_MAXPATH		5
 #define MENU_PERIOD			20
+#define MENU_VISIBLE_ITEMS	((MENU_SCREEN_H - MENU_PATH_H) / MENU_ITEM_H)
 
 Disp* pdisp;
 
@@ -281,6 +282,9 @@ bool run(Disp& disp, const MenuItem *m){
 					m->editor(history, historyIndex);
 					callExit(m);
 					historyIndex--;
+					xLastWakeTime = xTaskGetTickCount(); // Do not catch up the time spent in the editor
+					ksSet(15, 5, kUp | kDown);
+					enco_settic(3);
 				}
 				else if(m->child){
 					if(callEnter(m)){
@@ -305,10 +309,17 @@ bool run(Disp& disp, const MenuItem *m){
 		callPeriodic(m);
 
 		printHistory(history, historyIndex);
+		// Scroll if the selected item is below the screen
 		const MenuItem *w = top;
-		uint8_t numItem = 0;
-		while(w){
-			outItemString(w, numItem++, w == m);
+		uint8_t selected = 0;
+		for(const MenuItem *i = top; i && i != m; i = i->next){
+			selected++;
+		}
+		for(; selected >= MENU_VISIBLE_ITEMS; selected--){
+			w = w->next;
+		}
+		for(uint8_t numItem = 0; w && numItem < MENU_VISIBLE_ITEMS; numItem++){
+			outItemString(w, numItem, w == m);
 			w = w->next;
 		}
 		pdisp->flushfill(&ui.color.background);

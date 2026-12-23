@@ -44,7 +44,8 @@ public:
 			uint16_t voltage/*X_XXX*/, int16_t current/*X_XX*/, uint8_t soc, int16_t temperature/*X_XX*/);
 	static bool build62Response(DataBff& databff, uint8_t ver, uint8_t adr, uint8_t status[4]);
 	static bool build63Response(DataBff& databff, uint8_t ver, uint8_t adr,
-			uint16_t maxChargeV/*X_XXX*/, uint16_t minDischargeV/*X_XXX*/, uint16_t maxChargeI/*X_X*/, uint16_t maxDischargeI/*X_X*/);
+			uint16_t maxChargeV/*X_XXX*/, uint16_t minDischargeV/*X_XXX*/, uint16_t maxChargeI/*X_X*/, uint16_t maxDischargeI/*X_X*/,
+			bool chargeEnable, bool dischargeEnable);
 
 private:
 	static constexpr char HEX[] = "0123456789ABCDEF";

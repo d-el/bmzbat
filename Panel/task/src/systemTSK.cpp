@@ -45,7 +45,7 @@
 #include "regulatorConnTSK.h"
 #include "systemTSK.h"
 #include "monitorTSK.h"
-#include "bmzTSK.h"
+#include "canopenTSK.h"
 
 /*!****************************************************************************
  * Memory
@@ -121,13 +121,13 @@ void systemTSK(void *pPrm){
 	//assert(osres == pdTRUE);
 	//P_LOGI(logTag, "Started modbusServerTSK");
 
-//	BaseType_t osres = xTaskCreate(httpServerTSK, "httpServerTSK", HTTP_TSK_SZ_STACK, NULL, HTTP_TSK_PRIO, NULL);
-//	assert(osres == pdTRUE);
-//	P_LOGI(logTag, "Started httpServerTSK");
-
-	osres = xTaskCreate(bmzTSK, "interconnectTSK", TRK_TSK_SZ_STACK, NULL, TRK_TSK_PRIO, NULL);
+	osres = xTaskCreate(httpServerTSK, "httpServerTSK", HTTP_TSK_SZ_STACK, NULL, HTTP_TSK_PRIO, NULL);
 	assert(osres == pdTRUE);
-	P_LOGI(logTag, "Started interconnectTSK");
+	P_LOGI(logTag, "Started httpServerTSK");
+
+	osres = xTaskCreate(canopenTSK, "canopenTSK", CANOPEN_TSK_SZ_STACK, NULL, CANOPEN_TSK_PRIO, NULL);
+	assert(osres == pdTRUE);
+	P_LOGI(logTag, "Started canopenTSK");
 
 	osres = xTaskCreate(pylontechTSK, "pylontechTSK", TRK_TSK_SZ_STACK, NULL, TRK_TSK_PRIO, NULL);
 	assert(osres == pdTRUE);
@@ -226,6 +226,7 @@ void systemTSK(void *pPrm){
 		BaseType_t res = xSemaphoreTake(lowPowerSem, pdMS_TO_TICKS(SYSTEM_TSK_PERIOD));
 
 		if(Prm::reboot.val == Prm::mask_reboot::reboot_do){
+			saveparametersSystem(); // Settings changed in the menu are not saved yet
 			vTaskDelay(pdMS_TO_TICKS(2));
 			NVIC_SystemReset();
 		}

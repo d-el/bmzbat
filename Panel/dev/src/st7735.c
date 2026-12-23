@@ -326,10 +326,16 @@ static void st7735_fillBuffer(const lcd_color_type *color, setbufcb_type cb, voi
 }
 
 static void st7735_setPixel(uint16_t x, uint16_t y, lcd_color_type color){
+	if(x >= ST7735_W || y >= ST7735_H){
+		return;
+	}
 	videoBff[y * ST7735_W + x] = color;
 }
 
 static lcd_color_type st7735_getPixel(uint16_t x, uint16_t y){
+	if(x >= ST7735_W || y >= ST7735_H){
+		return 0;
+	}
 	return videoBff[y * ST7735_W + x];
 }
 

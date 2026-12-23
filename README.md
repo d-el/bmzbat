@@ -76,7 +76,7 @@ sudo ip link set can0 up
 
 ```text
 [00]: alarm SW1   -0.01A SOC92% SOH 99% 53.308V 26°C Δ1mV   Min[01]3331mV Max[04]3332mV (3331, 3331, ..., 3332)
-      STATUS -> HVIL_OPEN/EXT_DIS FET:[ALL_OFF] MODE:[STANDBY] T_MM:[T1,T3]
+      STATUS -> HVIL_OPEN/EXT_DIS FET:[ALL_OFF] MODE:[STANDBY] C_MM:[C1,C4]
 ```
 
 <img src="Pictures/batpy.png" alt="Live TPDO Monitor Output with Decoded Status" width="750" />
@@ -118,8 +118,8 @@ BMZ 16S BMS DIAGNOSTIC REPORT (2026-12-23 02:00:28)
                               C09:3326   C10:3326   C11:3326   C12:3326   C13:3325   C14:3326   C15:3326   C16:3326 
   Battery Current (0x2061)  : -3 mA (-0.003 A)
   Temp Sensors (0x2031)     : T1:26C, T2:27C, T3:25C, T4:25C, T5:25C, T6:25C
-  Capacity Counters (0x2023): 58400 / 50400
-  SOH / Energy (0x2133)     : 1006 / 1004
+  Pack V Limits (0x2023)    : 58400 mV max / 50400 mV min
+  Current Calib (0x2133)    : gain 1.006 dsg / 1.004 chg
 
 [3] POWER FETs, LIVE STATUS (0x3070) & FAULT LOGS (0x3011 .. 0x3054)
   Power FETs (0x3011)       : FET_CH1=1, FET_CH2=1, FET_CH3=1, SW_INHIBIT_1=0, SW_INHIBIT_2=0
@@ -194,18 +194,19 @@ BMZ firmware uses custom COB-ID offsets rather than standard CiA 301 defaults:
 | `0x084` | Broadcast CMD | Host → BMS | External cell balancing control |
 | `0x0C0 + id` | TPDO Status | BMS → Host | Alarm status, 32-bit protection mask, AFE diagnostics, and FET states |
 | `0x100 + id` | TPDO Switch/Bal | BMS → Host | `c0x` status word, 16-bit active balancing mask, and main switch state |
-| `0x140 + id` | TPDO Min/Max | BMS → Host | Temperature sensor status flags and min/max indicators |
+| `0x140 + id` | TPDO Cell Min/Max | BMS → Host | Lowest and highest cell voltage and the numbers of these cells |
+| `0x180 + id` | TPDO Temp Min/Max | BMS → Host | Lowest and highest temperature and the numbers of these sensors |
 | `0x1C0 + id` | TPDO Current/SOC | BMS → Host | Pack current (`0.01 A` resolution), shunt error flag, and `SOC` (`%`) |
 | `0x200 + id` | TPDO Cells 1..4 | BMS → Host | Cell voltages `C01..C04` (mV, `uint16`) |
 | `0x240 + id` | TPDO Cells 5..8 | BMS → Host | Cell voltages `C05..C08` (mV, `uint16`) |
 | `0x280 + id` | TPDO Cells 9..12 | BMS → Host | Cell voltages `C09..C12` (mV, `uint16`) |
 | `0x2C0 + id` | TPDO Cells 13..16 | BMS → Host | Cell voltages `C13..C16` (mV, `uint16`) |
 | `0x300 + id` | TPDO Temps | BMS → Host | 6 temperature sensor readings `T1..T6` (`int8`, °C) |
-| `0x380 + id` | TPDO Specs | BMS → Host | Rated specification current (`uint16`) |
+| `0x380 + id` | TPDO Specs | BMS → Host | Current limits (`0.1 A` resolution) |
 | `0x3C0 + id` | TPDO Pack/SOH | BMS → Host | Total pack voltage (mV, `uint16`) and `SOH` (`%`) |
 | `0x480 + id` | SDO Request (RX) | Host → BMS | Client SDO request (Object Dictionary read/write) |
 | `0x4C0 + id` | SDO Response (TX) | BMS → Host | Server SDO response from BMS |
-| `0x6C0 + id` | TPDO Ready/Mode | BMS → Host | Readiness state (`busy` / `nc` / `redy`), operating mode flags, and system error code |
+| `0x6C0 + id` | TPDO Ready/Mode | BMS → Host | Operating mode flags and system error flags |
 | `0x700 + id` | Service Unlock | Host → BMS | Magic unlock frame to enter service mode |
 
 ---
@@ -217,7 +218,7 @@ Unpack format: `<IHBB`
 
 | Bytes | Type | Field | Description |
 | :--- | :--- | :--- | :--- |
-| `0..3` | `uint32` | `prot_word_080` | Active protection bitmask. Bit `0` (`data[0] & 0x01`) indicates no-alarm state (`0` = `alarm`, `1` = normal). |
+| `0..3` | `uint32` | `prot_word_080` | Active protection bitmask. Bit `0` (`data[0] & 0x01`) indicates no-alarm state (`0` = `alarm`, `1` = normal). It is set only if both `prot_word_080` and `afe_word_080` have no active flags, so an alarm may be caused by `afe_word_080` alone. |
 | `4..5` | `uint16` | `afe_word_080` | AFE diagnostic status word (`AFE_DIAG:0xXXXX`). |
 | `6` | `uint8` | `crit_byte_080` | AFE critical fault byte (`AFE_CRIT:0xXX`). |
 | `7` | `uint8` | `fet_byte_080` | Power FET and contactor state bitmask. |
@@ -252,13 +253,33 @@ Unpack format: `<H1xHb1x`
 | `5` | `int8` | `main_switch` | Main switch state (`SW0` / `SW1`) |
 | `6..7` | — | — | Reserved |
 
-### 5.3. `0x140 + id` — Temperature Sensor & Min/Max Status (6+ bytes)
-Unpack format: `<hhH`
+### 5.3. `0x140 + id` — Cell Voltage Min/Max (8 bytes)
+Unpack format: `<HHHBB`
 
-* Bytes `0..3`: Reserved.
-* Bytes `4..5` (`uint16`, `status10x`): Temperature sensor status bitmask (`T_MM:[T1..Tn]`).
+| Bytes | Type | Field | Description |
+| :--- | :--- | :--- | :--- |
+| `0..1` | `uint16` | `cell_min` | Lowest cell voltage in mV (`val & 0x3FFF`); `bit 15` = balancing is active |
+| `2..3` | `uint16` | `cell_max` | Highest cell voltage in mV (`val & 0x3FFF`); `bit 15` = balancing is active |
+| `4..5` | `uint16` | `status10x` | Bitmask of two cells, the lowest and the highest one (`bit 0` = C01 .. `bit 15` = C16) |
+| `6` | `uint8` | — | Message counter |
+| `7` | `uint8` | — | Checksum |
 
-### 5.4. `0x1C0 + id` — Pack Current & State of Charge (6+ bytes)
+> `bat.py` prints this mask as `C_MM:[C1,C4]`.
+
+### 5.4. `0x180 + id` — Temperature Min/Max (8 bytes)
+Unpack format: `<bBbBHBB`
+
+| Bytes | Type | Field | Description |
+| :--- | :--- | :--- | :--- |
+| `0` | `int8` | `temp_min` | Lowest temperature (°C) |
+| `1` | `uint8` | — | Status of `temp_min` (`0` in normal state) |
+| `2` | `int8` | `temp_max` | Highest temperature (°C) |
+| `3` | `uint8` | — | Status of `temp_max` (`0` in normal state) |
+| `4..5` | `uint16` | — | Bitmask of two sensors, the coldest and the hottest one (`bit 0` = T1 .. `bit 5` = T6) |
+| `6` | `uint8` | — | Message counter |
+| `7` | `uint8` | — | Checksum |
+
+### 5.5. `0x1C0 + id` — Pack Current & State of Charge (6+ bytes)
 Unpack format: `<hB2xB`
 
 | Bytes | Type | Field | Description |
@@ -268,26 +289,28 @@ Unpack format: `<hB2xB`
 | `3..4` | — | — | Reserved |
 | `5` | `uint8` | `soc` | State of Charge `SOC` (`0..100 %`) |
 
-### 5.5. `0x200 + id` .. `0x2C0 + id` — 16S Cell Voltages (8 bytes each)
-Unpack format per frame: `<4H` (4 cells × 2 bytes, masked with `val & 0x7FFF` in mV):
+### 5.6. `0x200 + id` .. `0x2C0 + id` — 16S Cell Voltages (8 bytes each)
+Unpack format per frame: `<4H` (4 cells × 2 bytes, `val & 0x3FFF` is the voltage in mV, `val >> 14` is the cell status: `0` = normal, `1` = measurement is not valid, `2` = balancing is active):
 
 * `0x200 + id`: Cells `C01..C04`
 * `0x240 + id`: Cells `C05..C08`
 * `0x280 + id`: Cells `C09..C12`
 * `0x2C0 + id`: Cells `C13..C16`
 
-### 5.6. `0x300 + id` — Temperature Sensors (8 bytes)
+### 5.7. `0x300 + id` — Temperature Sensors (8 bytes)
 Unpack format: `<6b2x`
 
 * Bytes `0..5` (`int8`): Readings from 6 temperature sensors `T1..T6` in degrees Celsius (°C).
 * Bytes `6..7`: Reserved.
 
-### 5.7. `0x380 + id` — Rated Specification Current (8 bytes)
+### 5.8. `0x380 + id` — Current Limits (8 bytes)
 Unpack format: `<H6x`
 
-* Bytes `0..1` (`uint16`): Rated specification current (`spec_current`).
+* Bytes `0..1` (`uint16`): Current limit (`spec_current`) in `0.1 A` units, use `val & 0x0FFF`.
+* Bytes `2..5`: The layout depends on the firmware. In `5.1.45` bytes `0..5` are four 12-bit fields in `0.1 A` units: two current limits, then the actual and the averaged pack current. In the bus capture above the second limit takes the whole bytes `2..3` instead.
+* Byte `6`: Message counter. Byte `7`: Checksum.
 
-### 5.8. `0x3C0 + id` — Total Pack Voltage & SOH (8 bytes)
+### 5.9. `0x3C0 + id` — Total Pack Voltage & SOH (8 bytes)
 Unpack format: `<H3xB2x`
 
 | Bytes | Type | Field | Description |
@@ -297,15 +320,17 @@ Unpack format: `<H3xB2x`
 | `5` | `uint8` | `soh` | State of Health `SOH` (`0..100 %`) |
 | `6..7` | — | — | Reserved |
 
-### 5.9. `0x6C0 + id` — Readiness & Operating Mode (8 bytes)
+### 5.10. `0x6C0 + id` — Operating Mode (8 bytes)
 Unpack format: `<4xBBBB`
 
 | Bytes | Type | Field | Description |
 | :--- | :--- | :--- | :--- |
-| `0..3` | — | — | Reserved |
-| `4` | `uint8` | `b4_680` | Readiness state (`0` = `busy`, `1` = `nc`, `2` = `redy`) and mode flags:<br>`bit 0`: `BAL_ON`, `bit 1`: `STANDBY`, `bit 2`: `SHUTDOWN`, `bit 3`: `PRECHG_FET`, `bit 4`: `CHG_SENS_ERR` |
-| `5..6` | `uint8` | `b5_680`, `b6_680` | Auxiliary status bytes 5 and 6 |
-| `7` | `uint8` | `b7_680` | System error code (`SYS_ERR:0xXX`) |
+| `0..3` | — | — | Two internal state words (big-endian), not decoded |
+| `4` | `uint8` | `b4_680` | Independent mode flags, several of them may be set at once:<br>`bit 0`: `BAL_ON`, `bit 1`: `STANDBY`, `bit 2`: `SHUTDOWN`, `bit 3`: `PRECHG_FET`, `bit 4`: `CHG_SENS_ERR` |
+| `5..6` | `uint8` | `b5_680`, `b6_680` | Auxiliary status flags (`bits 0..2` of each byte) |
+| `7` | `uint8` | `b7_680` | System error flags (`bits 0..5`), not an error code |
+
+> The states `busy` / `nc` / `redy` of `bat.py` are the values `0` / `1` / `2` of byte 4, i.e. no flags, `BAL_ON` and `STANDBY`.
 
 ---
 
@@ -321,17 +346,40 @@ Two unlock mechanisms are supported:
 2. **SDO Service Key:** Write `uint32` value `0x23482121` (bytes: `21 21 48 23`) to object **`0x2230:01`**.
 
 ### 6.3. External Cell Balancing (`0x084`)
-External forced balancing is controlled by sending an 8-byte frame to broadcast COB-ID **`0x084`** (pack format `<BBHHBB`):
+External forced balancing is controlled by sending an 8-byte frame to COB-ID **`0x084`** (pack format `<BBHHBB`):
 
 | Byte | Type | Field | Description |
 | :--- | :--- | :--- | :--- |
-| `0` | `uint8` | `node_id` | Target BMS Node-ID (`id & 0x1F`) |
-| `1` | `uint8` | `cmd` | Command nibble (`cmd & 0x0F`), read from the BMS profile:<br>• Start balancing: `0x4002:06` (or `0x4002:07`)<br>• Stop balancing: `0x4002:05` (or `0x4002:08`) |
-| `2..3` | `uint16` | `target_mv` | Target cell voltage in mV (must be `>= 0x4002:03`; set to `0` on stop) |
+| `0` | `uint8` | `node_id` | Target BMS Node-ID, `0` = all batteries |
+| `1` | `uint8` | `cmd` | Command key in the low nibble (`cmd & 0x0F`): **`2`** = start, **`1`** = stop |
+| `2..3` | `uint16` | `target_mv` | Target cell voltage in mV (set to `0` on stop) |
 | `4..5` | `uint16` | `mask` | 16-bit cell mask (`0xFFFF` = all 16 cells; set to `0` on stop) |
 | `6..7` | `uint16` | `reserved` | `0x0000` |
 
-To maintain continuous balancing, re-transmit the `0x084` frame periodically (e.g., every `2.0 s`).
+The keys are constants of the firmware configuration, the same in all its profiles. They are not available by SDO: objects `0x4002:05..08` do not contain them.
+
+**The start command is accepted if** the target is not less than `3400` mV and is greater than the balancing minimum cell limit `0x400C:04`:
+
+| Firmware profile | `0x400C:04` | Lowest accepted target | A cell is discharged above |
+| :--- | :--- | :--- | :--- |
+| `1`, `2`, `4`, `6`, `7`, `255` | `3400` mV | **`3401` mV** | target + `10` mV |
+| `3` | `3500` mV | **`3501` mV** | target + `15` mV |
+| `5`, `8` | `3506` mV | **`3507` mV** | target + `15` mV |
+
+The cell threshold also rises by `0.33` mV per ampere of the pack current. Cells at or below `3350` mV are never discharged.
+
+**Balancing does not run if:**
+* the lowest temperature is `10` °C or less;
+* the pack is discharged with `1 A` or more (in profiles `6` and `7` a charge current is required);
+* some of the protections are active.
+
+**Notes:**
+* After one start command the BMS balances for up to 2 hours by itself, even if the host is disconnected. Always send the stop command.
+* A new target is ignored while external balancing is running: send stop first, then start.
+* Re-transmit the start command periodically (e.g., every `2.0 s`) to continue after the 2 hour limit.
+* Every third cell is discharged at a time, the group changes every 3 s, so the active balancing mask changes too.
+
+> These values are taken from the firmware image `20240521_Unified_5p1p45`, its profiles are for cells with a 4.12–4.15 V limit. The limits of other firmware versions, e.g. for LFP packs, may be different.
 
 ---
 
@@ -358,13 +406,14 @@ SDO communication uses `RX = 0x480 + id` (Client → BMS) and `TX = 0x4C0 + id` 
 | Index | SubIndex | Type | Description |
 | :--- | :--- | :--- | :--- |
 | `0x2001` | `0x00..0x0F` | `uint16` | Cell voltages `C01..C16` in mV (valid range `1500..4500`) |
-| `0x2023` | `0x01`, `0x02` | `uint32` | Capacity / Ah counters |
+| `0x2023` | `0x01`, `0x02` | `uint32` | Pack voltage limits, the highest and the lowest one (mV). Constants of the pack configuration (`16 × 3650` and `16 × 3150` mV), not counters. BMS does not report its capacity |
 | `0x2031` | `0x00` | `int8[4]` | Temperature sensors `T1..T4` (°C) |
 | `0x2031` | `0x01` | `int8[2]` | Temperature sensors `T5..T6` (°C) |
 | `0x2061` | `0x01` | `int32` | Pack current in milliamperes (mA) |
 | `0x2081` | `0x01` | `uint8` | Balancing mask low byte (Cells 1–8) |
 | `0x2081` | `0x02` | `uint8` | Balancing mask high byte (Cells 9–16) |
-| `0x2133` | `0x01`, `0x02` | `uint32` | SOH / energy counters |
+| `0x2133` | `0x01`, `0x02` | `uint32` | Pack current calibration gains in `1/1000`: discharge (`0x01`) and charge (`0x02`), valid range `850..1150` |
+| `0x2133` | `0x03` | `int32` | Pack current calibration offset in mA, valid range `-3600..3600`: `I = (raw - offset) * gain / 1000`. If any of the three values is out of range, no calibration is applied |
 | `0x2230` | `0x01` | `uint32` (W) | Service mode unlock key (`0x23482121`) |
 
 ### 7.3. Status Registers, Power FETs, Fault Logs & Maintenance (`0x3011` .. `0x3070`)
@@ -401,11 +450,11 @@ SDO communication uses `RX = 0x480 + id` (Client → BMS) and `TX = 0x4C0 + id` 
 | `0x4001` | `0x05` | `uint16` | OVP Level 2 Cutoff (mV) |
 | `0x4001` | `0x0F` | `uint16` | Hardware / Max OVP Threshold (mV) |
 | `0x4002` | `0x01` | `uint16` | Cell Under-Voltage UVP Warning (mV) |
-| `0x4002` | `0x03` | `uint16` | Minimum target voltage for external balancing `MinBal` (mV) |
-| `0x4002` | `0x05` | `uint16` | UVP Cutoff (mV) / external balancing stop command key #1 |
-| `0x4002` | `0x06` | `uint16` | External balancing start command key #1 (`StartCmd 1`) |
-| `0x4002` | `0x07` | `uint16` | UVP Working Min (mV) / external balancing start command key #2 |
-| `0x4002` | `0x08` | `uint16` | External balancing stop command key #2 (`StopCmd 2`) |
+| `0x4002` | `0x03` | `uint16` | Under-voltage protection threshold (mV), purpose is not identified |
+| `0x4002` | `0x05` | `uint16` | UVP Cutoff (mV) |
+| `0x4002` | `0x06` | `uint16` | Not identified (`500` in the firmware profiles, probably a delay) |
+| `0x4002` | `0x07` | `uint16` | UVP Working Min (mV) |
+| `0x4002` | `0x08` | `uint16` | Not identified (`5000` in the firmware profiles, probably a delay) |
 | `0x4002` | `0x0D` | `uint16` | UVP Deep Discharge Cutoff (mV) |
 | `0x4004` | `0x01`, `0x05` | `int8` | Over-Temperature Level 1 / Level 2 (°C) |
 | `0x4005` | `0x01`, `0x05` | `int8` | Under-Temperature Level 1 / Level 2 (°C) |
@@ -413,7 +462,7 @@ SDO communication uses `RX = 0x480 + id` (Client → BMS) and `TX = 0x4C0 + id` 
 | `0x4009` | `0x09` | `uint16` | Current Limit #2 |
 | `0x400A` | `0x01` | `uint16` | Internal Balancing Start Voltage (mV) |
 | `0x400A` | `0x02` | `uint16` | Internal Balancing Delta Threshold (mV) |
-| `0x400C` | `0x04` | `uint16` | Balancing Minimum Cell Limit (mV) |
+| `0x400C` | `0x04` | `uint16` | Balancing Minimum Cell Limit (mV). The target of external balancing must be greater than it, see 6.3 |
 | `0x400E` | `0x01` | `uint8` | Active BMS `Node-ID` |
 | `0x4010` | `0x01` | `uint8` | Configuration Profile Version |
 

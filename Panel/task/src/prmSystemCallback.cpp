@@ -9,10 +9,8 @@
 /*!****************************************************************************
  * Include
  */
-#include <string.h>
-#include <stddef.h>
 #include <version.h>
-#include "prmSystemCallback.h"
+#include <prmSystem.h>
 
 void getFwVer(Prm::Val<uint16_t>& prm, bool read, void *arg){
 	(void)read;

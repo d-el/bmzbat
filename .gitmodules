@@ -1,0 +1,6 @@
+[submodule "Panel/lib/CANopenNode"]
+	path = Panel/lib/CANopenNode
+	url = git@github.com:CANopenNode/CANopenNode.git
+[submodule "Panel/lib/prmsystem"]
+	path = Panel/lib/prmsystem
+	url = git@github.com:d-el/prmsystem.git

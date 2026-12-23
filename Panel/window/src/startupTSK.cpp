@@ -77,24 +77,24 @@ void startupTSK(void *pPrm){
 		}
 
 		//Show default settings load message
-		if((fp.state.sysSettingLoadDefault != 0)||((fp.state.userSettingLoadDefault != 0))){
-			disp.fillScreen(black);
-			if(fp.state.sysSettingLoadDefault != 0){
-				disp.putStrCenter(00, &arial, "Load default system");
-				disp.putStrCenter(16, &arial, "setting");
-			}
-			if(fp.state.userSettingLoadDefault != 0){
-				disp.putStrCenter(40, &arial, "Load default user");
-				disp.putStrCenter(56, &arial, "setting");
-			}
-			Prm::save_syssettings.val = Prm::save_do;
-			disp.putStr(00, 112, &arial, "Press any key");
-			disp.flush();
-			while(keyProc() == 0){
-				vTaskDelay(pdMS_TO_TICKS(10));
-			}
-			BeepTime(ui.beep.key.time, ui.beep.key.freq);
-		}
+//		if((fp.state.sysSettingLoadDefault != 0)||((fp.state.userSettingLoadDefault != 0))){
+//			disp.fillScreen(black);
+//			if(fp.state.sysSettingLoadDefault != 0){
+//				disp.putStrCenter(00, &arial, "Load default system");
+//				disp.putStrCenter(16, &arial, "setting");
+//			}
+//			if(fp.state.userSettingLoadDefault != 0){
+//				disp.putStrCenter(40, &arial, "Load default user");
+//				disp.putStrCenter(56, &arial, "setting");
+//			}
+//			Prm::save_syssettings.val = Prm::save_do;
+//			disp.putStr(00, 112, &arial, "Press any key");
+//			disp.flush();
+//			while(keyProc() == 0){
+//				vTaskDelay(pdMS_TO_TICKS(10));
+//			}
+//			BeepTime(ui.beep.key.time, ui.beep.key.freq);
+//		}
 
 		selWindow(baseWindow);
 	}
