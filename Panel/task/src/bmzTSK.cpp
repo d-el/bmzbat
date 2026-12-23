@@ -19,7 +19,11 @@
 /*!****************************************************************************
  * MEMORY
  */
-std::array<Battery, 16> batteries;
+#ifndef BATTERIES_ATTRIBUTE
+#define BATTERIES_ATTRIBUTE
+#endif
+
+std::array<Battery, 16> batteries BATTERIES_ATTRIBUTE;
 
 void Battery::set_offline(){
 	id = ID_OFFLINE;
@@ -195,7 +199,7 @@ Battery* Battery::get_battery(uint8_t index){
 uint8_t Battery::get_cells_number(){
 	int32_t num = 0;
 	for(const auto& item : batteries){
-		if(item.id >= 0){
+		if(item.is_online()){
 			num++;
 		}
 	}
@@ -206,7 +210,7 @@ uint32_t Battery::get_avg_voltage(){
 	int32_t sum = 0;
 	int32_t num = 0;
 	for(const auto& item : batteries){
-		if(item.id >= 0){
+		if(item.is_online()){
 			sum += item.voltage;
 			num++;
 		}
@@ -217,7 +221,7 @@ uint32_t Battery::get_avg_voltage(){
 int32_t Battery::get_sum_curent(){
 	int32_t sum = 0;
 	for(const auto& item : batteries){
-		if(item.id >= 0){
+		if(item.is_online()){
 			sum += item.current;
 		}
 	}
@@ -227,7 +231,7 @@ int32_t Battery::get_sum_curent(){
 uint32_t Battery::get_rem_cap(){
 	int32_t sum = 0;
 	for(const auto& item : batteries){
-		if(item.id >= 0){
+		if(item.is_online()){
 			sum += (2500/*W*h*/ * item.soc) / 100;
 		}
 	}
@@ -239,7 +243,7 @@ uint8_t Battery::get_rem_pc(){
 	int32_t sum = 0;
 	int32_t num = 0;
 	for(const auto& item : batteries){
-		if(item.id >= 0){
+		if(item.is_online()){
 			sum += item.soc;
 			num++;
 		}

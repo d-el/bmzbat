@@ -150,25 +150,24 @@ void batInfo(Disp& disp, uint8_t page, bool singlePage){
 			outItemString(disp, 0, 96, "Error", error ? str : "none");
 		}
 		if(varParam == 1){
-			auto printVals = [&str, &disp](Battery::value_t v0, Battery::value_t v1, Battery::value_t v2){
-				disp.setContentColor(v0.bit.balance ? red : white);
-				size_t len = snprintf(str, sizeof(str), "%04" PRIu16, v0.bit.value);
-				disp.setContentColor(v0.bit.balance ? red : white);
-				len += snprintf(str + len, sizeof(str), "  %04" PRIu16, v1.bit.value);
-				disp.setContentColor(v0.bit.balance ? red : white);
-				snprintf(str + len, sizeof(str), "  %04" PRIu16, v2.bit.value);
-			};
+			// 4 x 4 cells, the balancing ones are red
+			for(uint8_t i = 0; i < bat->values.size(); i++){
+				uint16_t x = (i % 4) * 5 * MENU_ITEM_CHAR_W;
+				uint16_t y = 13 + (i / 4) * 23;
+				auto cell = bat->values[i].bit;
 
-			printVals(bat->values[0], bat->values[1], bat->values[2]);
-			disp.putStr(00, 17, &MENU_ITEM_FONT, str);
-			printVals(bat->values[3], bat->values[4], bat->values[5]);
-			disp.putStr(00, 34, &MENU_ITEM_FONT, str);
-			printVals(bat->values[6], bat->values[7], bat->values[8]);
-			disp.putStr(00, 51, &MENU_ITEM_FONT, str);
-			printVals(bat->values[9], bat->values[10], bat->values[11]);
-			disp.putStr(00, 68, &MENU_ITEM_FONT, str);
-			printVals(bat->values[12], bat->values[13], bat->values[14]);
-			disp.putStr(00, 85, &MENU_ITEM_FONT, str);
+				snprintf(str, sizeof(str), "C%02u", i + 1);
+				disp.setContentColor(green);
+				disp.putStr(x, y, &font6x8, str);
+
+				if(cell.invalid){
+					snprintf(str, sizeof(str), "----");
+				}else{
+					snprintf(str, sizeof(str), "%04u", cell.value);
+				}
+				disp.setContentColor((bat->bal >> i) & 1 ? red : white);
+				disp.putStr(x, y + 9, &MENU_ITEM_FONT, str);
+			}
 		}
 		if(varParam == 2){
 			const auto& t = bat->temperatures;

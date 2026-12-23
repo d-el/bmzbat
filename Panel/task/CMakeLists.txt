@@ -13,6 +13,10 @@ target_include_directories(task PUBLIC
 	include
 	)
 
+target_compile_definitions(task PRIVATE
+	"BATTERIES_ATTRIBUTE=__attribute__((section(\".ccmbss\")))"
+	)
+
 target_link_libraries(task canopen freertos hal utils lwip systems prmsystem window net regulator)
 
 target_link_options(task PUBLIC -Wl,--require-defined=vApplicationMallocFailedHook)

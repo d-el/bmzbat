@@ -32,7 +32,7 @@
 class Battery{
 public:
 	static constexpr uint8_t NODE_ID_FIRST = 1; // First node id in battery chain
-	static constexpr int8_t ID_OFFLINE = -128;
+	static constexpr int8_t ID_OFFLINE = 0;
 
 	enum{
 		MODE_BAL_ON = 1 << 0,
@@ -120,7 +120,7 @@ public:
 
 	BatteryInfo info;
 
-	bool is_online() const { return id >= 0; }
+	bool is_online() const { return id != ID_OFFLINE; }
 	void set_offline();
 	const char* get_ready_string();
 	bool get_first_error(char* str, size_t size); // Name of the first active error, false if there are no errors
