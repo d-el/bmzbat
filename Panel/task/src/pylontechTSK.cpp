@@ -95,6 +95,7 @@ int serial_connect(uint32_t baud){
 /*!****************************************************************************
  * @brief	Convert BMS flags to Pylontech system alarm info (CID2 0x62)
  *			Level 1 is a warning, level 2 and critical are protections.
+ *			Deye reads it, but does not show in the column Fault of the page Li-BMS
  * @param	status alarm status 1, 2, protection status 1, 2
  */
 static void get_alarm_info(const Battery& bat, uint8_t status[4]){
@@ -129,6 +130,23 @@ static void get_alarm_info(const Battery& bat, uint8_t status[4]){
 	if(bat.alarm && !(status[0] | status[1] | status[2] | status[3])){
 		status[3] = 1 << 3; // System fault
 	}
+}
+
+/*!****************************************************************************
+ * @brief	Check if the battery is able to be charged and discharged. Level 1 warnings do not disable anything
+ */
+static void get_enable(const Battery& bat, bool& charge, bool& discharge){
+	const uint32_t chargeStop = Battery::PROT_OVP_L2 | Battery::PROT_OVP_CRIT | Battery::PROT_PACK_OVP
+		| Battery::PROT_CHG_OTP_L2 | Battery::PROT_CHG_OTP_CRIT | Battery::PROT_CHG_UTP_L2
+		| Battery::PROT_COC_L2 | Battery::PROT_CHG_SHORT;
+	const uint32_t dischargeStop = Battery::PROT_UVP_L2 | Battery::PROT_UVP_DEEP | Battery::PROT_PACK_UVP
+		| Battery::PROT_DSG_OTP_L2 | Battery::PROT_DSG_OTP_CRIT | Battery::PROT_DSG_UTP_L2
+		| Battery::PROT_DOC_L2 | Battery::PROT_DSC_SHORT;
+
+	// The last one is an alarm caused only by afe_word, the meaning of its bits is unknown
+	bool fault = (bat.prot_word & Battery::PROT_HVIL) || bat.crit_byte || (bat.alarm && bat.prot_word == 0);
+	charge = !fault && !(bat.prot_word & chargeStop);
+	discharge = !fault && !(bat.prot_word & dischargeStop);
 }
 
 void pylontechTSK(void* pPrm){
@@ -168,7 +186,9 @@ void pylontechTSK(void* pPrm){
 
 					case 0x63:{
 						P_LOGD(logTag, "case 0x63, addr %u", request.address);
-						if(PylonParser::build63Response(databff, request.version, request.address, 54400, 48000, bat->rated_current, bat->rated_current)){
+						bool charge, discharge;
+						get_enable(*bat, charge, discharge);
+						if(PylonParser::build63Response(databff, request.version, request.address, 54400, 48000, bat->rated_current, bat->rated_current, charge, discharge)){
 							serial_send(databff.data, databff.len);
 						}
 						break;
